@@ -8,17 +8,17 @@
   outputs =
     { nixpkgs, ... }:
     let
-      forAllSystems = nixpkgs.lib.genAttrs [
-        "aarch64-linux"
-        "x86_64-linux"
-      ];
+      forAllSystems =
+        f:
+        nixpkgs.lib.genAttrs [
+          "aarch64-linux"
+          "x86_64-linux"
+        ] (system: f nixpkgs.legacyPackages.${system});
     in
     {
       packages = forAllSystems (
-        system:
+        pkgs:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
-
           # Libraries for programs built outside Nix, which nix-ld loads them
           # with (NIX_LD_LIBRARY_PATH): libstdc++ for C++ binaries, such as
           # native npm modules and editor servers, and OpenSSL, the library
@@ -107,20 +107,14 @@
       # To work on yard itself (.envrc), what `build` needs: Nu, the same as the
       # image's, Podman, the host's in a yard, and Git. The image package doesn't
       # depend on it. Without a C compiler, as nothing here needs one.
-      devShells = forAllSystems (
-        system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-        in
-        {
-          default = pkgs.mkShellNoCC {
-            packages = with pkgs; [
-              nushell
-              podman
-              gitMinimal
-            ];
-          };
-        }
-      );
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShellNoCC {
+          packages = with pkgs; [
+            nushell
+            podman
+            gitMinimal
+          ];
+        };
+      });
     };
 }

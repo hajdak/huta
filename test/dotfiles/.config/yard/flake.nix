@@ -7,24 +7,20 @@
   outputs =
     { nixpkgs, ... }:
     let
-      forAllSystems = nixpkgs.lib.genAttrs [
-        "aarch64-linux"
-        "x86_64-linux"
-      ];
+      forAllSystems =
+        f:
+        nixpkgs.lib.genAttrs [
+          "aarch64-linux"
+          "x86_64-linux"
+        ] (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      packages = forAllSystems (
-        system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-        in
-        {
-          # Small, as every test container downloads it.
-          yard-user = pkgs.buildEnv {
-            name = "yard-user";
-            paths = with pkgs; [ hello ];
-          };
-        }
-      );
+      packages = forAllSystems (pkgs: {
+        # Small, as every test container downloads it.
+        yard-user = pkgs.buildEnv {
+          name = "yard-user";
+          paths = with pkgs; [ hello ];
+        };
+      });
     };
 }

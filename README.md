@@ -150,12 +150,12 @@ Commit and push them: a yard works on its own clone of the repository.
 ### The project flake
 
 `flake.nix` in the project names the tools the project needs, for everyone who
-works on it and for CI. Edit the `sdks` list, and keep the rest:
+works on it and for CI. Edit the `tools` list, and keep the rest:
 
 <!-- example: project -->
 ```nix
 {
-  description = "The project's SDKs";
+  description = "The project's tools";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -170,7 +170,7 @@ works on it and for CI. Edit the `sdks` list, and keep the rest:
         ] (system: f nixpkgs.legacyPackages.${system});
 
       # One list for both outputs below.
-      sdks =
+      tools =
         pkgs: with pkgs; [
           # Rust
           cargo
@@ -189,14 +189,14 @@ works on it and for CI. Edit the `sdks` list, and keep the rest:
       packages = forAllSystems (pkgs: {
         yard-project = pkgs.buildEnv {
           name = "yard-project";
-          paths = sdks pkgs;
+          paths = tools pkgs;
         };
       });
 
       # For each checkout and worktree, through .envrc, with the variables the
-      # SDKs set, such as JAVA_HOME.
+      # tools set, such as JAVA_HOME.
       devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShell { packages = sdks pkgs; };
+        default = pkgs.mkShell { packages = tools pkgs; };
       });
     };
 }
@@ -228,37 +228,33 @@ branch called `main`. Add `.config/yard/flake.nix`, and edit the lists:
   outputs =
     { nixpkgs, llm-agents, ... }:
     let
-      forAllSystems = nixpkgs.lib.genAttrs [
-        "aarch64-linux"
-        "x86_64-linux"
-      ];
+      forAllSystems =
+        f:
+        nixpkgs.lib.genAttrs [
+          "aarch64-linux"
+          "x86_64-linux"
+        ] (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      packages = forAllSystems (
-        system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-        in
-        {
-          yard-user = pkgs.buildEnv {
-            name = "yard-user";
-            paths =
-              (with pkgs; [
-                bat
-                bubblewrap # Needed by Codex
-                fd
-                gh
-                helix
-                ripgrep
-                starship
-              ])
-              ++ (with llm-agents.packages.${system}; [
-                claude-code
-                codex
-              ]);
-          };
-        }
-      );
+      packages = forAllSystems (pkgs: {
+        yard-user = pkgs.buildEnv {
+          name = "yard-user";
+          paths =
+            (with pkgs; [
+              bat
+              bubblewrap # Needed by Codex
+              fd
+              gh
+              helix
+              ripgrep
+              starship
+            ])
+            ++ (with llm-agents.packages.${pkgs.stdenv.hostPlatform.system}; [
+              claude-code
+              codex
+            ]);
+        };
+      });
     };
 }
 ```
@@ -504,7 +500,7 @@ be in its own flake.
 ### Run containers from a yard
 
 A project that needs containers, such as a database for its tests, uses the
-host's Podman. Add `podman` and `docker-compose` to the project's `sdks`, and
+host's Podman. Add `podman` and `docker-compose` to the project's `tools`, and
 Podman's socket to `compose.yaml`:
 
 ```yaml

@@ -1,5 +1,5 @@
 {
-  description = "The SDKs of the project in test containers";
+  description = "The tools of the project in test containers";
 
   # The same as Yard's: `build` adds its flake.lock.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -15,19 +15,19 @@
         ] (system: f nixpkgs.legacyPackages.${system});
 
       # Small, as every test container downloads it.
-      sdks = pkgs: with pkgs; [ lua ];
+      tools = pkgs: with pkgs; [ lua ];
     in
     {
       packages = forAllSystems (pkgs: {
         yard-project = pkgs.buildEnv {
           name = "yard-project";
-          paths = sdks pkgs;
+          paths = tools pkgs;
         };
       });
 
       # Without a C compiler, which is a large download.
       devShells = forAllSystems (pkgs: {
-        default = pkgs.mkShellNoCC { packages = sdks pkgs; };
+        default = pkgs.mkShellNoCC { packages = tools pkgs; };
       });
     };
 }
