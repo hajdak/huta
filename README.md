@@ -335,11 +335,10 @@ podman compose stop     # stop
 podman compose logs yard
 ```
 
-Every start tries to install the tools the lock files name before it accepts
-connections. Until you run `yard setup`, a message about the missing project
-flake is expected. If installation fails, for example without network, the
-yard starts with the tools it had. The log says why, and `yard install`
-tries again.
+A fresh yard prompts you to run `yard setup`. Once the project is cloned,
+each start installs the tools the lock files name before accepting
+connections. If installation fails, for example without network, the yard
+starts with the tools it had. The log says why, and `yard install` tries again.
 
 ### Add a tool
 

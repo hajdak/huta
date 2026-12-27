@@ -5,9 +5,6 @@
 use std-rfc/str
 use ./yard-paths.nu *
 
-# The user profile's flake, in the dotfiles.
-const user_flake = $home_dir | path join '.config/yard'
-
 # Nix's cache (NIX_CACHE_HOME), and the size from which `yard clean` deletes it.
 const cache_dir = '/nix/cache'
 const max_cache_size = 1GB

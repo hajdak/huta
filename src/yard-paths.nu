@@ -8,6 +8,7 @@
 
 export const home_dir = '/home/dev'
 export const work_dir = $home_dir | path join 'work'
+export const user_flake = $home_dir | path join '.config/yard'
 
 # Everything yard adds to the image, in one place to look at.
 export const yard_dir = '/yard'

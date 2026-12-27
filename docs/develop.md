@@ -27,8 +27,8 @@ which they find by the `<!-- example: … -->` comments. Nothing is
 cloned yet, as on a new machine: in `./build run`, start with `yard setup`. It
 needs the network, as do the tests.
 
-The `start` check verifies that a fresh yard reports the missing project
-flake and starts SSH before setup.
+The `start` check verifies that a fresh yard shows the `yard setup` hint
+and starts SSH in development, while CI fails on the empty checkout.
 The `locks` check exercises both profiles. It verifies that `yard update`
 creates missing locks and `yard install` rejects missing or outdated ones.
 The `setup` check covers a missing user flake in development and CI. It also

@@ -60,9 +60,9 @@ project's at every start. Each flake's `flake.lock` pins nixpkgs, so every
 machine and CI run gets the same versions.
 
 `yard setup`, container startup and `yard install` use the same installer.
-`yard install project` requires a project flake. Before the first clone,
-development startup reports the missing flake and continues with the image's
-tools. `yard install user` reports a missing user flake and skips that profile.
+`yard install project` requires a project flake. If the project directory
+is empty, development startup prompts for `yard setup` and installs only
+the user profile if its flake exists. CI always attempts the project install.
 Both commands use `install-profile` to check for `flake.lock` and build with
 `--no-update-lock-file`. Run `yard update` to create or update the lock.
 

@@ -97,22 +97,23 @@ def mark-used [] {
   touch (project-roots-dir)
 }
 
-# Install the profiles, which follow the flakes' lock files on every start.
-#
-# Until `yard setup` clones the project and the dotfiles, there are no flakes,
-# and only the image's tools. A failed install (no network) must not keep a dev
-# container down. In CI (CI=true, set by the CI system and passed by the
-# project's compose.ci.yaml) it fails the run, which would otherwise use an
-# older profile from the cached /nix. No garbage collection: /nix is shared by
-# every project's yard, so that's left to `yard clean`.
+# CI must fail on a missing checkout or a failed install. In development,
+# keep SSH available so the user can set up or repair the project.
 def install-profiles [] {
   if $env.CI? == 'true' {
     yard install
-  } else {
-    # yard install has printed why.
-    try { yard install } catch {
-      print --stderr 'Starting with the profiles as they were: run `yard install` to try again.'
+    return
+  }
+  try {
+    if (ls --all (project-dir) | is-empty) {
+      print --stderr 'Run `yard setup` to clone the project and install its tools.'
+      # The dotfiles may already be there after a partial setup.
+      if ($user_flake | path join 'flake.nix' | path exists) { yard install user }
+    } else {
+      yard install
     }
+  } catch {
+    print --stderr 'Starting with the profiles as they were: run `yard install` to try again.'
   }
 }
 

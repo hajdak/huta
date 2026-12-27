@@ -31,11 +31,15 @@ def main [] {
   if ($failed | is-not-empty) { exit 1 }
 }
 
-# Before setup, development startup reports the missing flake and starts SSH.
+# Before setup, development startup prints one hint and starts SSH. CI fails.
 def "main start" [] {
-  let result = nu -c 'source /yard/bin/yard-start; install-profiles' | complete
+  let install = 'source /yard/bin/yard-start; install-profiles'
+  let result = nu -c $install | complete
   assert equal $result.exit_code 0
-  assert str contains $result.stderr 'No flake.nix in /home/dev/work/test'
+  assert equal ($result.stderr | lines) ['Run `yard setup` to clone the project and install its tools.']
+  let ci = with-env {CI: 'true'} { nu -c $install | complete }
+  assert not equal $ci.exit_code 0
+  assert str contains $ci.stderr 'No flake.nix in /home/dev/work/test'
   for _ in 1..60 {
     if (ssh-keyscan -p 2222 localhost | complete | get stdout | is-not-empty) { return }
     sleep 500ms
@@ -143,6 +147,10 @@ def "main ci" [] {
     for file in [flake.nix flake.lock] {
       rm $file
       assert-ci-fails $'No ($file) in'
+      let dev = with-env {CI: 'false'} { yard-start entrypoint yard status yard | complete }
+      assert equal $dev.exit_code 0
+      assert str contains $dev.stderr $'No ($file) in'
+      assert str contains $dev.stderr 'Starting with the profiles as they were'
       assert not ($file | path exists)
       git restore $file
     }

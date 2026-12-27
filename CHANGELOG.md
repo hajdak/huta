@@ -15,7 +15,6 @@ What changes for those who use yard. How it's released is in
 - Commit a `flake.lock` alongside each `flake.nix` in the project and dotfiles.
   `yard install` and `yard setup` require an up-to-date lock for each profile.
   Run `yard update project` or `yard update user` to create or update it.
-  A fresh yard reports the missing project flake until you run `yard setup`.
 - In `flake.nix`, rename the package `project` to `yard-project`, and in your
   dotfiles' `.config/yard/flake.nix`, `user` to `yard-user`.
 - `yard clean --all` is now `yard clean --old-generations`, in CI too.
@@ -34,6 +33,8 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- A fresh yard now prompts you to run `yard setup` without reporting an
+  installation failure.
 - Container commands and `./build run` now accept `true`, `false` and `null`
   as command names or arguments. With `./build run`, put `--` before a
   command with flags, as in `./build run -- git --version`.
