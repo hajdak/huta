@@ -66,6 +66,11 @@ tools. `yard install user` reports a missing user flake and skips that profile.
 Both commands use `install-profile` to check for `flake.lock` and build with
 `--no-update-lock-file`. Run `yard update` to create or update the lock.
 
+`yard setup` checks out the dotfiles into an existing home directory.
+It uses `git checkout --no-overwrite-ignore` so even ignored files can
+block checkout. After a conflict, `HEAD` still has no commit, so the next
+`yard setup` retries the checkout.
+
 `user` is the same in every project, so its flake is in the dotfiles
 repository rather than in each project. Updating the coding agents there never
 touches a project's repository, nor the image. Each of the flake's inputs

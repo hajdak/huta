@@ -34,6 +34,8 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- `yard setup` preserves existing files that conflict with your dotfiles,
+  including files Git ignores. Move them aside and rerun `yard setup`.
 - After a failed workspace reload, Nu removes the previous environment's
   variables and restores `PATH`.
 - `yard install` now reports a missing optional user flake in CI too.

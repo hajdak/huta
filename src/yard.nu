@@ -27,8 +27,7 @@ export def setup [] {
 }
 
 def setup-dotfiles [] {
-  # Cloned once it has a commit: a fetch that failed leaves .git without one,
-  # and the next run finishes it.
+  # A failed fetch or checkout leaves .git without a commit. Retry it next time.
   let is_cloned = (
     do { ^git -C $home_dir rev-parse --verify --quiet HEAD } | complete | get exit_code
   ) == 0
@@ -46,7 +45,8 @@ def setup-dotfiles [] {
   let set_remote = if 'origin' in (^git remote | lines) { 'set-url' } else { 'add' }
   ^git remote $set_remote origin $env.YARD_DOTFILES_REPO
   ^git fetch
-  ^git checkout --track --force origin/main
+  # The home volume can already contain files, even ones Git ignores.
+  ^git checkout --track --no-overwrite-ignore origin/main
   ^git config status.showUntrackedFiles no
   install user
 }

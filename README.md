@@ -301,6 +301,10 @@ extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc
    This is needed once per project. The first project on a machine downloads
    the most; the next ones reuse it.
 
+   If your dotfiles would overwrite files already in `~`, Git lists the
+   conflicts and stops the checkout. Project setup continues. Move the
+   listed files aside and rerun `yard setup`.
+
 4. If a repository has a flake but no `flake.lock` yet, `yard setup` clones
    it and reports that it couldn't install its tools. Create the missing
    lock file and install the tools:

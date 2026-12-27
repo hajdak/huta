@@ -27,8 +27,9 @@ The `start` check verifies that a fresh yard reports the missing project
 flake and starts SSH before setup.
 The `locks` check exercises both profiles. It verifies that `yard update`
 creates missing locks and `yard install` rejects missing or outdated ones.
-The `setup` check verifies that a missing user flake is reported and skipped in both
-development and CI.
+The `setup` check covers a missing user flake in development and CI. It also
+checks that dotfiles checkout preserves untracked and ignored files and
+succeeds after the conflicting file is moved aside.
 The `ci` check runs the entrypoint with `CI=true` after setup. It checks
 that missing project files or an outdated lock file stop the command. It
 also checks a broken dev shell with and without a cached environment.

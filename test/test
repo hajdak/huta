@@ -95,7 +95,22 @@ def "main setup" [] {
     assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
   }
 
+  # An existing file blocks checkout even if Git ignores it. After moving
+  # it aside, the same repository can finish setup.
+  mkdir ~/.config/yard
+  'personal settings' | save ~/.config/yard/flake.nix
+  for ignored in [false true] {
+    if $ignored { '/.config/yard/flake.nix' | save --append ~/.git/info/exclude }
+    let conflict = yard setup | complete
+    print $conflict
+    assert not equal $conflict.exit_code 0
+    assert str contains $conflict.stderr '.config/yard/flake.nix'
+    assert equal (open --raw ~/.config/yard/flake.nix) 'personal settings'
+    assert ('/yard/packages/project/bin/lua' | path exists)
+  }
+  mv ~/.config/yard/flake.nix ~/.config/yard/flake.nix.backup
   yard setup
+  assert equal (open --raw ~/.config/yard/flake.nix.backup) 'personal settings'
   assert ('~/work/test/flake.nix' | path expand | path exists)
   assert ('~/.config/yard/flake.nix' | path expand | path exists)
   assert-tools
