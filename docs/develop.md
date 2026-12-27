@@ -12,7 +12,11 @@ has them, from its dev shell.
 ./build image  # build it, as localhost/yard:latest
 ./build test   # build it as yard:test, and test it
 ./build run    # build it as yard:test, and open a shell in it
+./build run -- git --version  # run a command with flags
 ```
+
+Put `--` before the command to pass its flags through to the container.
+Without flags, `./build run bash` works too.
 
 `test` and `run` use a container without volumes, so they don't touch your
 store or home. CI runs `./build test` on every push.

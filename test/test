@@ -126,6 +126,11 @@ def "main setup" [] {
 def "main entrypoint" [] {
   assert equal (yard-start entrypoint pwd | lines | last) ('~/work/test' | path expand)
   assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
+  let args = ['true' 'false' 'null' '001' '--flag' '--help' '--' '-v' 'two words' '*.nix' '~' '...' '']
+  let output = yard-start entrypoint -- printf '<%s>\n' ...$args
+  assert equal ($output | lines | last ($args | length)) ($args | each {|arg| $'<($arg)>' })
+  assert equal (yard-start entrypoint 'true' | complete | get exit_code) 0
+  assert equal (yard-start entrypoint 'false' | complete | get exit_code) 1
 }
 
 # CI must stop before the command, even with a working profile and dev shell

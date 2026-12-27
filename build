@@ -38,10 +38,15 @@ def "main test" [] {
 
 # Build the image as yard:test, and run a command in it: by default a shell.
 #
+# Put -- before a command with flags, as in `./build run -- git --version`.
 # `yard setup` in it clones and installs the project and dotfiles in test/.
-def --wrapped "main run" [...command: string] {
+def "main run" [...command: oneof<string, bool, nothing>] {
   main image --tag $test_image
-  let command = if ($command | is-empty) { [nu --login] } else { $command }
+  let command = if ($command | is-empty) {
+    [nu --login]
+  } else {
+    $command | each { default 'null' | into string }
+  }
   let terminal = if (is-terminal --stdin) { [--interactive --tty] } else { [] }
   let container = create-container [--rm ...$terminal] ...$command
   let interactive = if ($terminal | is-empty) { [] } else { [--interactive] }

@@ -522,8 +522,9 @@ jobs:
           key: ${{ steps.nix.outputs.cache-primary-key }}
 ```
 
-Commands run in the project's checkout, with its environment, as in a workspace:
-the variables its SDKs set, such as `JAVA_HOME`, too.
+Commands run in the project's checkout with its workspace environment,
+including variables such as `JAVA_HOME`. Yard passes arguments such as
+`true`, `false` and `null` to the command as strings.
 
 CI has no dotfiles, so `yard install` reports the missing user flake and
 skips `user`. Put everything the project needs in its own flake.

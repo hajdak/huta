@@ -34,6 +34,9 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- Container commands and `./build run` now accept `true`, `false` and `null`
+  as command names or arguments. With `./build run`, put `--` before a
+  command with flags, as in `./build run -- git --version`.
 - `yard setup` preserves existing files that conflict with your dotfiles,
   including files Git ignores. Move them aside and rerun `yard setup`.
 - After a failed workspace reload, Nu removes the previous environment's

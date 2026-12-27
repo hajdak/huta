@@ -108,5 +108,5 @@ COPY --chmod=755 src/yard src/yard-start /yard/bin/
 ENTRYPOINT ["/yard/bin/nix", "shell", \
     "--option", "substituters", "local?root=/yard", \
     "--option", "require-sigs", "false", \
-    "/yard/packages/image", "--command", "yard-start", "entrypoint"]
+    "/yard/packages/image", "--command", "yard-start", "entrypoint", "--"]
 CMD ["yard-start", "command"]

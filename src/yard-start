@@ -32,7 +32,9 @@ def main [] {
 # Run by `nix shell` (see Containerfile), which puts the image package in front
 # of PATH: remove it, so the profiles come first again, and
 # /yard/packages/image stands for it.
-def --wrapped "main entrypoint" [...command: string] {
+def "main entrypoint" [...command: oneof<string, bool, nothing>] {
+  # Nu parses true, false and null as values. Restore their spelling for exec.
+  let command = $command | each { default 'null' | into string }
   $env.PATH = $env.PATH | where {|dir| not ($dir | str starts-with '/nix/store/') }
   init
   cd (project-dir)

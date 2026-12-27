@@ -192,6 +192,11 @@ up for its project, from its environment, which has to name one:
    CI's, gets the project's [environment](#workspace-environments), but for
    yard's own, which don't need it.
 
+`yard-start entrypoint` and `./build run` accept strings, booleans and
+`nothing` because Nu parses `true`, `false` and `null` as values. Both
+convert them back to strings before running the command. The image's
+`ENTRYPOINT` ends with `--` so Nu leaves the command's flags alone.
+
 The install comes before sshd starts, so connections wait for it rather than
 getting a session with the profiles of before. The `YARD_*` variables are
 fixed when the container is created, so this runs at every start and isn't a
