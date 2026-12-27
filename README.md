@@ -301,9 +301,20 @@ extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc
    This is needed once per project. The first project on a machine downloads
    the most; the next ones reuse it.
 
-4. The first install writes the lock files, `flake.lock` in the project and
-   `~/.config/yard/flake.lock` in the dotfiles. Commit and push them, so
-   everyone gets the same versions.
+4. If a repository has a flake but no `flake.lock` yet, `yard setup` clones
+   it and reports that it couldn't install its tools. Create the missing
+   lock file and install the tools:
+
+   ```nu
+   yard update project
+   yard install project
+   ```
+
+   For the dotfiles, use `user` in place of `project`. If both locks are
+   missing, run `yard update` and `yard install` without a profile name.
+   Commit and push the new `flake.lock` in the project or
+   `~/.config/yard/flake.lock` in the dotfiles so the next setup needs
+   only `yard setup`.
 
 Reconnect to have the new tools in your shell setup, and you're ready to work.
 
@@ -320,9 +331,11 @@ podman compose stop     # stop
 podman compose logs yard
 ```
 
-Every start installs the tools the lock files name before it accepts
-connections. If that fails, for example without network, the yard starts with
-the tools it had: the log says why, and `yard install` tries again.
+Every start tries to install the tools the lock files name before it accepts
+connections. Until you run `yard setup`, a message about the missing project
+flake is expected. If installation fails, for example without network, the
+yard starts with the tools it had. The log says why, and `yard install`
+tries again.
 
 ### Add a tool
 
@@ -334,7 +347,9 @@ yard install
 ```
 
 In a Git repository, Nix sees only the files Git tracks, so `git add` a new
-`flake.nix` first. Commit and push the change. In another yard, `git pull`,
+`flake.nix` first. If you add a flake or change its inputs, run
+`yard update project` or `yard update user` before installing. Commit and
+push the change, including `flake.lock`. In another yard, `git pull`,
 in the project or in `~`, and run `yard install` there.
 
 ### Update tools
@@ -371,6 +386,15 @@ cd ../<project>-feature
 
 The first time takes a moment, and so does a change to its flake. In `~/work`,
 there's no need for `direnv allow`; elsewhere, run it once per workspace.
+
+If the dev shell fails to load, Yard reports the error and unloads the
+previous workspace environment. The installed profiles remain available.
+Fix the error and run `direnv reload` to try again. A failed load also
+stops `direnv exec` before it runs your command.
+
+Custom `.envrc` files run with Bash's `errexit`, `nounset` and `pipefail`
+options. Handle expected failures explicitly and give optional variables
+defaults, such as `${PORT:-8080}`.
 
 - **Coding agents:** start each from a shell in its worktree. It inherits the
   tools, and so do the commands it runs.
@@ -414,8 +438,11 @@ needed.
 
 ### Set up CI
 
-CI runs the same image and lock files as you do. Add `compose.ci.yaml`, which
-replaces what only your machine has: the volumes and the SSH key.
+Commit the project's `flake.nix` and `flake.lock` before running CI. With
+`CI=true`, Yard stops if either file is missing, the lock file needs an update,
+or the project's environment fails to load.
+
+Add `compose.ci.yaml` to replace the volumes and SSH key you use locally.
 
 <!-- example: compose.ci.yaml -->
 ```yaml
@@ -494,8 +521,8 @@ jobs:
 Commands run in the project's checkout, with its environment, as in a workspace:
 the variables its SDKs set, such as `JAVA_HOME`, too.
 
-CI has no dotfiles, so it doesn't install `user`: what the project needs must
-be in its own flake.
+CI has no dotfiles, so `yard install` reports the missing user flake and
+skips `user`. Put everything the project needs in its own flake.
 
 ### Run containers from a yard
 
@@ -626,7 +653,7 @@ and flags.
 |---|---|
 | `yard setup` | Clone the dotfiles and the project, and install their tools |
 | `yard install [project\|user]` | Install what the lock files name |
-| `yard update [project\|user]` | Update the lock files |
+| `yard update [project\|user]` | Create or update the lock files |
 | `yard status` | This yard, and what's in the shared store |
 | `yard status [yard\|profiles\|projects\|workspaces]` | One part of it, as data in Nu |
 | `yard list [image\|project\|user]` | Installed packages, with versions |

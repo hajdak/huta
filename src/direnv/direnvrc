@@ -5,6 +5,10 @@
 # nix-direnv: `use flake`, cached, with GC roots. From the image package.
 source /yard/packages/image/share/nix-direnv/direnvrc
 
+# A failed `use flake` must stop loading the workspace, even with a cached shell.
+nix_direnv_disallow_fallback
+strict_env
+
 # Each directory's cache and GC roots under /nix, not in its .direnv: every
 # project's yard shares /nix, not homes, and would collect what roots in
 # another home keep. By project, as homes of different projects can have the

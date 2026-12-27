@@ -59,6 +59,13 @@ project, so `PATH` has them through links at the same path in every yard,
 project's at every start. Each flake's `flake.lock` pins nixpkgs, so every
 machine and CI run gets the same versions.
 
+`yard setup`, container startup and `yard install` use the same installer.
+`yard install project` requires a project flake. Before the first clone,
+development startup reports the missing flake and continues with the image's
+tools. `yard install user` reports a missing user flake and skips that profile.
+Both commands use `install-profile` to check for `flake.lock` and build with
+`--no-update-lock-file`. Run `yard update` to create or update the lock.
+
 `user` is the same in every project, so its flake is in the dotfiles
 repository rather than in each project. Updating the coding agents there never
 touches a project's repository, nor the image. Each of the flake's inputs
@@ -299,10 +306,17 @@ and `user` are the same in every workspace, and their profiles are on `PATH`.
 nix-direnv caches each environment until the directory's `flake.nix` or
 `flake.lock` changes.
 
+In development and CI, `direnvrc` calls `nix_direnv_disallow_fallback` so
+a failed evaluation cannot reuse a previous dev shell. It also enables
+`strict_env` so a failed `use flake` stops the rest of `.envrc` and
+`direnv exec` exits before running the command.
+
 In Nu, `yard-shell.nu` adds a `pre_prompt` hook that runs `direnv export
 json`, as direnv's documentation does, rather than a hook on directory
-changes, so it also notices edits to `.envrc` or `flake.lock`. Variables
-direnv unsets are removed rather than set to null, and `PATH` stays a list.
+changes, so it also notices edits to `.envrc` or `flake.lock`. Even when
+direnv exits with an error, the hook applies the JSON changes that unload
+the previous environment. It removes variables marked as null and keeps
+`PATH` as a list.
 
 direnv's configuration is yard's, in `/yard/direnv` (`DIRENV_CONFIG`, from
 `src/direnv/` in this repository), not the dotfiles':
@@ -350,7 +364,6 @@ glibc has built in.
 
 ## CI
 
-`CI=true` changes only what a failure does: a failed install fails the
-container's start, so a run never passes on an older profile from the cached
-`/nix`. Everything else, the image, the start and the lock files, is the same
-as in development.
+With `CI=true`, a failed install stops the container before its command
+runs, even if the cached `/nix` holds an older profile. The dev shell
+loads separately as described in [Workspace environments](#workspace-environments).

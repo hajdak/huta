@@ -25,7 +25,10 @@ do --env {
 # one, and unloads it on leaving. It reports what changed as JSON: null for a
 # variable to unset, and PATH as one string.
 $env.config.hooks.pre_prompt = $env.config.hooks.pre_prompt? | default [] | append {||
-  let changes = ^direnv export json | from json | default {}
+  # On failure direnv still sends the changes that unload the old environment.
+  let result = ^direnv export json | complete
+  print --stderr --no-newline $result.stderr
+  let changes = $result.stdout | from json | default {}
   let unset = $changes | columns | where {|name| ($changes | get $name) == null }
   hide-env --ignore-errors ...$unset
   load-env ($changes | reject ...$unset)

@@ -82,7 +82,10 @@ export def install [] {
 def for-profiles [verb: string, names: list<string>, action: closure] {
   mut failed = []
   for name in $names {
-    let done = try { do $action $name; true } catch { false } # git or nix has printed why.
+    let done = try { do $action $name; true } catch {|err|
+      print --stderr $err.msg
+      false
+    }
     if not $done { $failed ++= [$name] }
   }
   if ($failed | is-not-empty) {
@@ -90,23 +93,34 @@ def for-profiles [verb: string, names: list<string>, action: closure] {
   }
 }
 
-# Install project from the project's flake, if it's there.
+# Install the project's locked tools.
 export def "install project" [] {
-  if ((project-dir) | path join 'flake.nix' | path exists) {
-    install-profile (profile-link project) $'(project-dir)#yard-project'
-  } else {
-    report-no-flake project (project-dir) (project-dir)
+  let dir = project-dir
+  if not ($dir | path join 'flake.nix' | path exists) {
+    error make --unspanned {msg: $'No flake.nix in ($dir).'}
   }
+  install-profile project $dir
 }
 
-# Install user from the dotfiles' flake, if they have one.
+# Install the user's locked tools, if the dotfiles have a flake.
 export def "install user" [] {
-  if ($user_flake | path join 'flake.nix' | path exists) {
-    install-profile (profile-link user) $'($user_flake)#yard-user'
-  } else if $env.CI? != 'true' {
-    # CI has no dotfiles, so no user profile, and nothing to report.
+  if not ($user_flake | path join 'flake.nix' | path exists) {
     report-no-flake user $user_flake $home_dir
+    return
   }
+  install-profile user $user_flake
+}
+
+# Only yard update creates or changes a lock file.
+def install-profile [name: string, dir: string] {
+  if not ($dir | path join 'flake.lock' | path exists) {
+    error make --unspanned {msg: $'No flake.lock in ($dir). Run `yard update ($name)` to create it.'}
+  }
+  let profile = profile-link $name
+  let installable = $'($dir)#yard-($name)'
+  %mkdir ($profile | path dirname)
+  print $'Installing ($installable) into ($profile)'
+  ^nix build --no-link --no-update-lock-file --profile $profile $installable
 }
 
 # Say that a profile has no flake, and what to do: its repository isn't cloned
@@ -122,14 +136,7 @@ def report-no-flake [name: string, flake_dir: string, repo_dir: string] {
   print --stderr $'No flake.nix in ($flake_dir), so no ($name) profile: ($fix).'
 }
 
-# Set the profile to the flake output.
-def install-profile [profile: string, installable: string] {
-  %mkdir ($profile | path dirname)
-  print $'Installing ($installable) into ($profile)'
-  ^nix build --no-link --profile $profile $installable
-}
-
-# Update the lock files of both flakes: project and user.
+# Create or update the lock files of both flakes: project and user.
 #
 # Run `yard install` to set the profiles to them. If one fails, the other is
 # still updated.
@@ -142,7 +149,7 @@ export def update [] {
   }
 }
 
-# Update the project flake's lock file.
+# Create or update the project flake's lock file.
 export def "update project" [] {
   if not ((project-dir) | path join 'flake.nix' | path exists) {
     report-no-flake project (project-dir) (project-dir)
@@ -152,7 +159,7 @@ export def "update project" [] {
   print 'Run `yard install project` to apply it, and commit flake.lock.'
 }
 
-# Update the dotfiles flake's lock file, for user: coding agents and tools.
+# Create or update the dotfiles flake's lock file, for user: coding agents and tools.
 export def "update user" [] {
   if not ($user_flake | path join 'flake.nix' | path exists) {
     report-no-flake user $user_flake $home_dir

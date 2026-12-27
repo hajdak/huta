@@ -17,8 +17,8 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax mark setup entrypoint ssh completions overrides welcome list
-    workspace install update readme clean-dry-run clean
+    start syntax mark setup entrypoint ci ssh completions overrides welcome list
+    workspace reload install locks update readme clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
     if $result.exit_code == 0 {
@@ -31,8 +31,11 @@ def main [] {
   if ($failed | is-not-empty) { exit 1 }
 }
 
-# The container starts its SSH server.
+# Before setup, development startup reports the missing flake and starts SSH.
 def "main start" [] {
+  let result = nu -c 'source /yard/bin/yard-start; install-profiles' | complete
+  assert equal $result.exit_code 0
+  assert str contains $result.stderr 'No flake.nix in /home/dev/work/test'
   for _ in 1..60 {
     if (ssh-keyscan -p 2222 localhost | complete | get stdout | is-not-empty) { return }
     sleep 500ms
@@ -83,6 +86,15 @@ def "main setup" [] {
   assert not equal $first.exit_code 0
   assert str contains $first.stderr 'Failed to set up user:'
   assert ('/yard/packages/project/bin/lua' | path exists)
+
+  # With only the project cloned, both modes report and skip the user profile.
+  for ci in ['false' 'true'] {
+    let result = with-env {CI: $ci} { yard install | complete }
+    print $result
+    assert equal $result.exit_code 0
+    assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
+  }
+
   yard setup
   assert ('~/work/test/flake.nix' | path expand | path exists)
   assert ('~/.config/yard/flake.nix' | path expand | path exists)
@@ -99,6 +111,45 @@ def "main setup" [] {
 def "main entrypoint" [] {
   assert equal (yard-start entrypoint pwd | lines | last) ('~/work/test' | path expand)
   assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
+}
+
+# CI must stop before the command, even with a working profile and dev shell
+# from a previous run.
+def "main ci" [] {
+  cd ~/work/test
+  $env.CI = 'true'
+  assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
+  try {
+    for file in [flake.nix flake.lock] {
+      rm $file
+      assert-ci-fails $'No ($file) in'
+      assert not ($file | path exists)
+      git restore $file
+    }
+
+    let flake = open --raw flake.nix
+    add-flake-input
+    assert-ci-fails '--no-update-lock-file'
+    git diff --exit-code -- flake.lock
+
+    # Keep yard-project valid and break only the dev shell.
+    let broken = $flake | str replace 'pkgs.mkShellNoCC' 'throw "broken dev shell"'
+    $broken | save --force flake.nix
+    assert-ci-fails 'broken dev shell'
+    with-env {CI: 'false'} { assert-ci-fails 'broken dev shell' }
+    rm --recursive ($roots | path join 'test/workspaces/+home+dev+work+test')
+    assert-ci-fails 'broken dev shell'
+  } finally {
+    git restore flake.nix flake.lock
+  }
+}
+
+def assert-ci-fails [message: string] {
+  let result = yard-start entrypoint touch ran | complete
+  print $result
+  assert not equal $result.exit_code 0
+  assert not ('ran' | path exists)
+  assert str contains $result.stderr $message
 }
 
 # An SSH login works, with the yard's environment, a variable of the container's
@@ -213,7 +264,9 @@ def "main workspace" [] {
   git worktree remove $brackets
   rm --recursive ($roots | path join 'test/workspaces/+home+dev+work+test[1]')
 
-  let outside = mktemp --directory
+  # A sibling whose name starts with "work" still needs approval.
+  let outside = '~/workplace' | path expand
+  mkdir $outside
   'touch loaded' | save ($outside | path join '.envrc')
   assert not equal (direnv exec $outside true | complete | get exit_code) 0
   assert not ($outside | path join 'loaded' | path exists)
@@ -222,6 +275,32 @@ def "main workspace" [] {
   assert ($outside | path join 'loaded' | path exists)
   cd ~
   assert str contains (direnv exec ~/work/test printenv IN_NIX_SHELL) 'impure'
+}
+
+# A failed reload in interactive Nu unloads the old environment, reports the
+# error and leaves the shell usable. Run the same hook as before each prompt.
+def "main reload" [] {
+  mkdir ~/work/reload
+  cd ~/work/reload
+  'export YARD_TEST=loaded
+  PATH_add bin' | save .envrc
+  let result = nu --execute r#'
+    let hook = $env.config.hooks.pre_prompt | last
+    let path = $env.PATH
+    do --env $hook
+    print $env.YARD_TEST
+    print $env.PATH.0
+    sleep 1sec
+    "export YARD_TEST=partial\nfalse\nexport YARD_TEST=unexpected" | save --force .envrc
+    do --env $hook
+    print ("YARD_TEST" not-in $env)
+    print ($env.PATH == $path)
+    exit
+  '# | complete
+  print $result
+  assert equal $result.exit_code 0
+  assert str contains $result.stderr 'direnv: error'
+  assert equal ($result.stdout | lines | last 4) [loaded /home/dev/work/reload/bin 'true' 'true']
 }
 
 # yard install installs user even if project fails, and reports it.
@@ -237,6 +316,46 @@ def "main install" [] {
   git -C ~/work/test restore flake.nix
   yard install
   assert-tools
+}
+
+# Both profiles require locks in development too. Pin the input to the
+# revision already downloaded so yard update doesn't follow a moving branch.
+def "main locks" [] {
+  let rev = open --raw /yard/flake.lock | from json | get nodes.nixpkgs.locked.rev
+  for it in [[name dir]; [project ~/work/test] [user ~/.config/yard]] {
+    cd ($it.dir | path expand)
+    try {
+      rm flake.lock
+      let missing = yard install $it.name | complete
+      print $missing
+      assert not equal $missing.exit_code 0
+      assert str contains $missing.stderr $'yard update ($it.name)'
+      assert not ('flake.lock' | path exists)
+
+      let flake = open --raw flake.nix
+      $flake | str replace 'nixos-unstable' $rev | save --force flake.nix
+      yard update $it.name
+      let lock = open --raw flake.lock
+      yard install $it.name
+      add-flake-input
+      let stale = yard install $it.name | complete
+      print $stale
+      assert not equal $stale.exit_code 0
+      assert str contains $stale.stderr '--no-update-lock-file'
+      assert equal (open --raw flake.lock) $lock
+    } finally {
+      git restore flake.nix flake.lock
+    }
+  }
+  assert-tools
+}
+
+# An extra local input needs a lock update without a network request.
+def add-flake-input [] {
+  let flake = open --raw flake.nix
+  $flake
+  | str replace 'outputs =' 'inputs.extra = { url = "path:/yard/direnv"; flake = false; }; outputs ='
+  | save --force flake.nix
 }
 
 # yard update updates user even if project fails, and reports it. Without

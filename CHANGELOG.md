@@ -7,6 +7,15 @@ What changes for those who use yard. How it's released is in
 
 ### Change in your projects
 
+- Workspace environments now load strictly in development and CI. A failed
+  dev shell no longer falls back to the previous one. Custom `.envrc` files
+  run with Bash's `errexit`, `nounset` and `pipefail` options.
+- Yard 2 requires a fresh `yard-nix` volume. Do not share it with Yard 1
+  containers. Your checkouts and dotfiles stay in their home volumes.
+- Commit a `flake.lock` alongside each `flake.nix` in the project and dotfiles.
+  `yard install` and `yard setup` require an up-to-date lock for each profile.
+  Run `yard update project` or `yard update user` to create or update it.
+  A fresh yard reports the missing project flake until you run `yard setup`.
 - In `flake.nix`, rename the package `project` to `yard-project`, and in your
   dotfiles' `.config/yard/flake.nix`, `user` to `yard-user`.
 - `yard clean --all` is now `yard clean --old-generations`, in CI too.
@@ -25,6 +34,13 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- After a failed workspace reload, Nu removes the previous environment's
+  variables and restores `PATH`.
+- `yard install` now reports a missing optional user flake in CI too.
+- With `CI=true`, Yard stops if the project's `flake.nix` or `flake.lock` is
+  missing, the lock file needs an update, or the dev shell fails to load.
+- Directories such as `~/workplace` now need `direnv allow`. Only directories
+  under `~/work` are trusted automatically.
 - `yard clean` keeps the tools of a yard that has run for long without a restart.
 - `yard setup` and `yard update` go on with the project if the dotfiles fail, and
   the other way round.

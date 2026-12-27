@@ -23,6 +23,20 @@ which they find by the `<!-- example: … -->` comments. Nothing is
 cloned yet, as on a new machine: in `./build run`, start with `yard setup`. It
 needs the network, as do the tests.
 
+The `start` check verifies that a fresh yard reports the missing project
+flake and starts SSH before setup.
+The `locks` check exercises both profiles. It verifies that `yard update`
+creates missing locks and `yard install` rejects missing or outdated ones.
+The `setup` check verifies that a missing user flake is reported and skipped in both
+development and CI.
+The `ci` check runs the entrypoint with `CI=true` after setup. It checks
+that missing project files or an outdated lock file stop the command. It
+also checks a broken dev shell with and without a cached environment.
+The `reload` check runs the interactive Nu hook and verifies that a failed
+`.envrc` reload removes the previous workspace's variables and restores `PATH`.
+The `workspace` check verifies that
+`~/workplace`, a sibling of `~/work`, needs `direnv allow`.
+
 To try a local build in a project, set its `image:` to
 `localhost/yard:latest`.
 
