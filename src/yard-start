@@ -122,7 +122,7 @@ def install-profiles [] {
       ^/yard/bin/yard install
     }
   } catch {
-    print --stderr 'Starting with the profiles as they were: run `yard install` to try again.'
+    print --stderr 'Starting anyway. Run `yard install` to retry failed installations.'
   }
 }
 
@@ -134,13 +134,10 @@ def link-ssh-keys [] {
   link-key ($share_dir | path join 'ssh/id_ed25519_yard') ($ssh_config_dir | path join 'id_ed25519')
 }
 
-# Link an SSH key from ~/share into ~/.ssh, unless a file of the user's own is
-# there, which a link would replace for good: ~/.ssh is in the home volume.
+# Keep existing keys and links, even when their targets are missing.
 def link-key [source: string, link: string] {
-  if ($link | path type) == 'file' {
-    print --stderr $'Keeping ($link): not linking it to ($source).'
-  } else {
-    ln -sfn $source $link
+  if not ($link | path exists --no-symlink) {
+    ln -s $source $link
   }
 }
 

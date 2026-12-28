@@ -341,8 +341,9 @@ podman compose logs yard
 
 A fresh yard prompts you to run `yard setup`. Once the project is cloned,
 each start installs the tools the lock files name before accepting
-connections. If installation fails, for example without network, the yard
-starts with the tools it had. The log says why, and `yard install` tries again.
+connections. If one profile fails to install, the yard starts with that
+profile's previous tools, if any. The other profile can still update.
+Check the log for the error and run `yard install` to try again.
 
 Yard writes the SSH server configuration to `/run/yard/sshd_config` on each
 start. It leaves `~/.ssh/sshd_config` alone and keeps the host key in
@@ -578,7 +579,9 @@ a key for yards, and add its public half to your Git host:
 ssh-keygen -t ed25519 -f ~/share/ssh/id_ed25519_yard
 ```
 
-All yards link it as `~/.ssh/id_ed25519` when they start.
+At startup, each yard links this key as `~/.ssh/id_ed25519` and your
+machine's public key as `~/.ssh/authorized_keys`. Yard leaves existing files
+and symlinks at either path alone, even if a link's target is missing.
 
 ### Limit what Podman can reach
 
@@ -702,8 +705,9 @@ Set in `compose.yaml`:
 | `CONTAINER_HOST` | Podman's socket (see [Run containers from a yard](#run-containers-from-a-yard)) |
 | `TZ` | The time zone, such as `Europe/Warsaw`. UTC without it |
 
-Others you add there, such as `DATABASE_URL`, reach every session too, also over
-SSH.
+Custom variables such as `DATABASE_URL` also reach SSH sessions. Keep their
+values on one line and avoid tabs. Over SSH, newlines and tabs arrive as
+the literal characters `\n` and `\t`. Use a file for multiline values.
 
 ### Volumes
 

@@ -20,7 +20,17 @@ def "main image" [
 # Build the image as yard:test, and run the checks of test/test in it.
 def "main test" [] {
   main image --tag $test_image
-  let container = create-container []
+  # Single-line values the SSH check compares with the container's originals.
+  let container = create-container [
+    --env 'TEST_QUOTES=a "quoted" \ value'
+    --env 'TEST_SPACES=hello world'
+    --env 'TEST_EQUALS=a=b=c'
+    --env "TEST_APOSTROPHE=it's working"
+    --env 'TEST_DOLLAR=$HOME'
+    --env 'TEST_HASH=hello # world'
+    --env 'TEST_UNICODE=zażółć'
+    --env 'TEST_EMPTY='
+  ]
   let passed = try {
     podman cp ($root | path join 'test/test') $'($container):/tmp/test/test'
     podman cp ($root | path join 'README.md') $'($container):/tmp/test/README.md'
@@ -65,7 +75,6 @@ def create-container [options: list<string>, ...command: string]: nothing -> str
       --env YARD_PROJECT_NAME=test
       --env YARD_PROJECT_REPO=/tmp/test/project
       --env YARD_DOTFILES_REPO=/tmp/test/dotfiles
-      --env 'TEST_VARIABLE=a "quoted" \ value'
       $test_image ...$command
   )
   podman cp $'($repos)/.' $'($container):/tmp/test'

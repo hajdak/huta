@@ -17,8 +17,8 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax project-name mark setup shadowing entrypoint ci ssh completions overrides welcome list
-    workspace reload install locks update readme clean-dry-run clean
+    start syntax project-name mark setup shadowing entrypoint ci ssh-keys ssh
+    completions overrides welcome list workspace reload install locks update readme clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
     if $result.exit_code == 0 {
@@ -181,10 +181,13 @@ def "main ci" [] {
     for file in [flake.nix flake.lock] {
       rm $file
       assert-ci-fails $'No ($file) in'
+      # Development startup still installs user when project fails.
+      rm --recursive ($roots | path join 'test/user')
       let dev = with-env {CI: 'false'} { yard-start entrypoint yard status yard | complete }
       assert equal $dev.exit_code 0
       assert str contains $dev.stderr $'No ($file) in'
-      assert str contains $dev.stderr 'Starting with the profiles as they were'
+      assert str contains $dev.stderr 'Starting anyway. Run `yard install` to retry failed installations.'
+      assert-tools
       assert not ($file | path exists)
       git restore $file
     }
@@ -214,21 +217,44 @@ def assert-ci-fails [message: string] {
   assert str contains $result.stderr $message
 }
 
-# An SSH login works, with the yard's environment, a variable of the container's
-# own among it, and the profiles' tools.
+# Keep the user's files and symlinks, including a link awaiting its key.
+def "main ssh-keys" [] {
+  cd ~/.ssh
+  let link = 'source /yard/bin/yard-start; link-ssh-keys'
+  rm authorized_keys id_ed25519
+  try {
+    'personal keys' | save authorized_keys
+    ln -s personal-key id_ed25519
+    nu -c $link
+    assert equal (open --raw authorized_keys) 'personal keys'
+    assert equal (readlink id_ed25519) 'personal-key'
+    touch personal-key
+    nu -c $link
+    assert equal (readlink id_ed25519) 'personal-key'
+  } finally {
+    rm --force authorized_keys id_ed25519 personal-key
+    nu -c $link
+  }
+}
+
+# SSH gets the profiles' tools and the container's variables, even empty ones.
 def "main ssh" [] {
   mkdir ~/share/ssh
   let key = '~/share/ssh/id_ed25519' | path expand
   ssh-keygen -q -t ed25519 -N '' -f $key
+  let names = [
+    YARD_PROJECT_NAME TEST_QUOTES TEST_SPACES TEST_EQUALS TEST_APOSTROPHE
+    TEST_DOLLAR TEST_HASH TEST_UNICODE TEST_EMPTY
+  ]
   let output = (
     ssh -p 2222 -i $key -o BatchMode=yes -o StrictHostKeyChecking=no dev@localhost
-      'yard status; lua -v; hello; print $env.TEST_VARIABLE; print $env.YARD_PROJECT_NAME'
+      $'yard status; lua -v; hello; $env | select ($names | str join " ") | to json --raw'
   )
   print $output
   assert str contains $output 'Projects in /nix:'
   assert str contains $output 'Lua 5'
   assert str contains $output 'Hello, world!'
-  assert equal ($output | lines | last 2) ['a "quoted" \ value' 'test']
+  assert equal ($output | lines | last | from json) ($env | select ...$names)
 }
 
 # Interactive sessions complete yard's commands and flags. --execute, as

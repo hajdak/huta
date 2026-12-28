@@ -32,6 +32,11 @@ and starts SSH in development, while CI fails on the empty checkout.
 The `project-name` check exercises valid names and rejects paths and invalid
 characters. The `entrypoint` check verifies that startup writes
 `/run/yard/sshd_config` and preserves an existing `~/.ssh/sshd_config`.
+The `ssh-keys` check verifies that startup preserves existing files, symlinks
+and dangling symlinks in `~/.ssh`.
+The `ssh` check compares values received over SSH with the container's
+originals, including an empty string, Unicode, spaces, quotes, backslashes,
+equals signs, a dollar sign and a hash sign.
 The `update` check removes the user flake and verifies that both install
 and update report the active profile and leave its tools available.
 The `locks` check exercises both profiles. It verifies that `yard update`
@@ -43,8 +48,10 @@ The `shadowing` check puts other executables named `nu`, `yard` and
 `yard-start` first on `PATH`. Startup must still run the image's scripts,
 and user commands must still see the modified `PATH`.
 The `ci` check runs the entrypoint with `CI=true` after setup. It checks
-that missing project files or an outdated lock file stop the command. It
-also checks a broken dev shell with and without a cached environment.
+that missing project files or an outdated lock file stop the command.
+With a missing project flake or lock, it also checks that development
+startup reports the failure and still installs the user profile. It tests
+a broken dev shell with and without a cached environment.
 The `reload` check runs the interactive Nu hook and verifies that a failed
 `.envrc` reload removes the previous workspace's variables and restores `PATH`.
 The `workspace` check verifies that

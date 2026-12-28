@@ -29,12 +29,16 @@ What changes for those who use yard. How it's released is in
 - `yard clean --dry-run` shows what would be deleted.
 - The container's command, such as CI's, runs in the project's directory, with
   its environment.
-- Every variable set in `compose.yaml` reaches SSH sessions.
+- SSH sessions receive custom variables from `compose.yaml`. Newlines and
+  tabs arrive as literal `\n` and `\t`.
 - Workspaces can be outside `~/work`, after `direnv allow`.
 - The welcome names the project.
 
 ### Fixed
 
+- Startup preserves existing SSH key symlinks, even if the target is missing.
+- If one profile fails to install, the startup warning no longer implies
+  that both profiles stayed unchanged.
 - Startup writes the SSH server configuration to `/run/yard/sshd_config`,
   leaving `~/.ssh/sshd_config` untouched.
 - If you remove the user flake, `yard install user` and `yard update user`

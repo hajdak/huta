@@ -92,7 +92,7 @@ Where each comes from:
 
 | | `image` | `project` | `user` |
 |---|---|---|---|
-| Development | copied into the shared `/nix` volume at container start, if it isn't there; updated with a new image | at container start, into the shared `/nix` volume, once the project is cloned; an install failure leaves the profiles as they were | at container start, into the shared `/nix` volume, once the dotfiles are cloned |
+| Development | copied into the shared `/nix` volume at container start, if it isn't there; updated with a new image | at container start, into the shared `/nix` volume, once the project is cloned | at container start, into the shared `/nix` volume, once the dotfiles are cloned |
 | CI (`CI=true`) | copied into CI's cached `/nix` at container start, if it isn't there | at container start, into CI's cached `/nix`; an install failure fails the run | not installed: there are no dotfiles |
 
 ## How the image is built
@@ -186,9 +186,10 @@ up for its project, from its environment, which has to name one:
 2. links `project` and `user` in `/yard/packages` to the project's profiles;
 3. adds a root for the image package to the project's directory in `/nix`, and
    marks the project as used, for `yard clean`;
-4. installs the profiles: a failure is reported and the container starts
-   anyway, except in CI;
-5. links the SSH keys from `~/share/ssh`, without overwriting real key files,
+4. installs the profiles independently. A failed install leaves that profile's
+   previous generation in place, if any. Startup reports the failure and
+   continues except in CI;
+5. links the SSH keys from `~/share/ssh`, preserving existing files and symlinks,
    and creates sshd's host key in the home volume, once, so the yard keeps its
    identity across image rebuilds;
 6. writes `/etc/environment` and `/run/yard/sshd_config` outside the home volume;
@@ -223,6 +224,11 @@ belongs to a process or a session, such as `HOME` and `TERM`:
   which Nu loads after the user's config. It only adds the variables that
   aren't set and the `PATH` entries that are missing, so a session with a
   cleared environment gets them too, and one that set its own keeps them.
+
+`yard-start` quotes each `NAME=value` in `SetEnv` as a JSON string.
+sshd reads escaped quotes and backslashes, but leaves `\n` and `\t` as
+literal text. SSH sessions therefore lose the distinction between a newline
+or tab and its written escape sequence.
 
 ### PATH
 
