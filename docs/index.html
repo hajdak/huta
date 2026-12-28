@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yard: development containers for you and your coding agents</title>
+<meta name="description" content="Development containers you and your coding agents can live in.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/sora.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face {
+    font-family: Sora;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url(fonts/sora.woff2) format('woff2');
+  }
+  :root {
+    --background: #141c20;
+    --text: #b3c3cb;
+    --strong: #f3f6f7;
+    /* The logo's grass. */
+    --accent: #74c862;
+    /* Its robot. */
+    --button: #ff951a;
+    --on-button: #2b1500;
+  }
+  * { box-sizing: border-box; }
+  body {
+    max-width: 66rem;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 5rem;
+    background: var(--background);
+    color: var(--text);
+    font: 1rem/1.65 Sora, system-ui, sans-serif;
+  }
+  header { text-align: center; }
+  .robot, .robot > * { display: block; width: min(24rem, 80vw); height: auto; margin: 0 auto; }
+  h1 { margin: 0; color: var(--accent); font-size: 4.5rem; font-weight: 600; line-height: 1.1; }
+  header p {
+    margin: 1rem 0 2rem;
+    color: var(--strong);
+    font-size: 1.5rem;
+    line-height: 1.4;
+    text-wrap: balance;
+  }
+  a { color: var(--accent); text-underline-offset: .2em; }
+  a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .button {
+    display: inline-block;
+    position: relative;
+    isolation: isolate;
+    padding: .7rem 1.75rem;
+    color: var(--on-button);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  /* Behind the text, so the cut corners don't cut the focus outline too. */
+  .button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--button);
+    clip-path: polygon(.7rem 0, 100% 0, 100% calc(100% - .7rem), calc(100% - .7rem) 100%, 0 100%, 0 .7rem);
+  }
+  .button:hover { text-decoration: underline; }
+  main { margin-top: 4rem; }
+  main > p { max-width: 42rem; margin: 0 auto; }
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+    gap: 2rem 2.5rem;
+    margin: 3.5rem 0;
+    padding: 0;
+    list-style: none;
+  }
+  li strong { display: block; color: var(--accent); font-weight: 600; }
+
+  /* The robot's parts are classes in logo.svg, in its units. */
+  .robot-eyes, .robot-head { transition: translate .25s ease-out; }
+  .robot-eyes { transform-origin: 0 -51.7px; }
+  .robot-arm { transform-origin: 14px -26.5px; }
+  /* The rest of the tagline holds its place, and screen readers read it. */
+  .untyped { color: transparent; }
+  /* Inline, as Safari doesn't move a positioned one with the text. The margins
+     cancel its width, so it doesn't move the text. */
+  .cursor {
+    margin: 0 -.75em 0 .25em;
+    padding-right: .5em;
+    background: linear-gradient(var(--accent) 0 0) center / 100% 1em no-repeat;
+  }
+  .done { animation: cursor 1s steps(1) 4 forwards; }
+  @media (prefers-reduced-motion: no-preference) {
+    .robot-eyes { animation: blink 4.5s infinite; }
+    .robot-light { animation: light 2.2s ease-in-out infinite; }
+    .waving .robot-arm { animation: wave 1.6s ease-in-out; }
+  }
+  @keyframes blink { 0%, 95%, 100% { scale: 1; } 97.5% { scale: 1 .08; } }
+  @keyframes light { 50% { filter: brightness(1.6); } }
+  @keyframes wave { 20%, 60% { rotate: -16deg; } 40%, 80% { rotate: 10deg; } }
+  @keyframes cursor { 50%, 100% { opacity: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="robot"><img src="logo.svg" alt="" width="384" height="384"></div>
+  <h1>Yard</h1>
+  <p class="tagline">Development containers you and your coding agents can live in.</p>
+  <a class="button" href="https://github.com/hajdak/yard">View on GitHub</a>
+</header>
+<!-- The About section of README.md: change both (`./build test` compares them). -->
+<main>
+<p>Yard gives you and your coding agents a development container for each
+    project. Keep it running for days, or start a fresh one for a single
+    agent session or CI job. Connect over SSH or as a Dev Container and work
+    with the project's SDKs alongside your own tools.</p>
+<ul>
+  <li><strong>One image for every project.</strong> Start from a prebuilt image. Add a tool
+    or upgrade an SDK without writing a Dockerfile or rebuilding the image.</li>
+  <li><strong>Describe your tools once.</strong> List them in <code>flake.nix</code>. Yard downloads
+    them, puts them on <code>PATH</code> and sets the environment variables they need.</li>
+  <li><strong>The same versions for everyone.</strong> Commit <code>flake.lock</code> so your laptop,
+    your teammates and CI use the same project tools.</li>
+  <li><strong>Reproduce an old build.</strong> Check out an earlier commit to get the
+    tool versions it pinned, even after the team has moved on.</li>
+  <li><strong>Bring your own setup.</strong> Your editor, shell settings and coding agents
+    come from your dotfiles. Update them independently of the project.</li>
+  <li><strong>Work on several branches at once.</strong> Try a new toolchain in one worktree
+    while an agent fixes a bug in another using the current one. Each
+    worktree loads the tools its branch specifies.</li>
+  <li><strong>Download shared tools once.</strong> Projects that use the same SDK can
+    share one copy on disk.</li>
+  <li><strong>Keep your work across upgrades.</strong> Replace the container and pick up
+    where you left off. Each project keeps its checkouts, dotfiles and
+    shell history in its own home volume.</li>
+  <li><strong>Keep your host clean.</strong> Run development tools and coding agents inside
+    the container as an unprivileged user. You choose which host directories
+    to share.</li>
+</ul>
+<p>Yard is an OCI image for arm64 and x86-64. It works with Podman, Docker
+    and other container engines. It includes <a href="https://nixos.org">Nix</a> for
+    package management and <a href="https://www.nushell.sh">Nushell</a> for the shell
+    and scripts. You don't need either on your machine.</p>
+</main>
+<script>
+// Without this script, or with reduced motion, the page is the same but still.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  typeTagline(document.querySelector('.tagline'))
+  wakeRobot(document.querySelector('.robot'))
+}
+
+function typeTagline(tagline) {
+  const text = tagline.textContent
+  const typed = document.createElement('span')
+  const untyped = Object.assign(document.createElement('span'), { className: 'untyped', textContent: text })
+  const cursor = Object.assign(document.createElement('span'), { className: 'cursor' })
+  tagline.replaceChildren(typed, cursor, untyped)
+  let length = 0
+  const timer = setInterval(() => {
+    length++
+    typed.textContent = text.slice(0, length)
+    untyped.textContent = text.slice(length)
+    if (length === text.length) {
+      clearInterval(timer)
+      cursor.classList.add('done')
+    }
+  }, 35)
+}
+
+// Swap the image for the same SVG inline, whose parts can move.
+async function wakeRobot(robot) {
+  const response = await fetch('logo.svg')
+  if (!response.ok) return
+  const svg = new DOMParser().parseFromString(await response.text(), 'image/svg+xml').documentElement
+  svg.setAttribute('aria-hidden', 'true')
+  robot.replaceChildren(document.adoptNode(svg))
+  const eyes = svg.querySelector('.robot-eyes')
+  const head = svg.querySelector('.robot-head')
+
+  // From -1 to 1 in both directions.
+  const look = (x, y) => {
+    eyes.style.translate = `${x * 3.5}px ${y * 2}px`
+    head.style.translate = `${x * 1.2}px ${y * .6}px`
+  }
+  let lastMove = -Infinity
+  addEventListener('pointermove', event => {
+    lastMove = performance.now()
+    const box = svg.getBoundingClientRect()
+    const toward = distance => Math.max(-1, Math.min(1, distance / 300))
+    look(
+      toward(event.clientX - box.left - box.width / 2),
+      toward(event.clientY - box.top - box.height * .27),
+    )
+  })
+  // Look around when nothing moves, as on a phone.
+  setInterval(() => {
+    if (performance.now() - lastMove > 4000) look(Math.random() * 2 - 1, Math.random() * 2 - 1)
+  }, 2500)
+
+  const wave = () => robot.classList.add('waving')
+  svg.addEventListener('animationend', event => {
+    if (event.animationName === 'wave') robot.classList.remove('waving')
+  })
+  robot.addEventListener('pointerenter', wave)
+  robot.addEventListener('click', wave)
+  wave()
+}
+</script>
+</body>
+</html>

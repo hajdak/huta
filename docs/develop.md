@@ -45,6 +45,8 @@ To try a local build in a project, set its `image:` to
   has the packages.
 - `readme-ci` checks the README's Dev Container UID setting, `.envrc`,
   Compose mounts, CI overrides, cache paths and workflow commands.
+- `website` checks that the website has the text of the README's About
+  section, and that the files and the parts of the logo it uses exist.
 
 **Startup and SSH**
 
@@ -114,6 +116,17 @@ nix flake update
 The build fails with a message if this nixpkgs has no [static
 Nix](architecture.md#static-nix) in the binary cache yet: wait for the
 next one, or restore `flake.lock`.
+
+## Website
+
+<https://hajdak.github.io/yard/> is `docs/index.html`, with `docs/logo.svg`.
+GitHub Pages publishes `docs/` from `main` at every push, as it is:
+`docs/.nojekyll` turns off Jekyll. The repository's settings, under Pages,
+select the branch and the directory.
+
+The page repeats the README's About section: change both. Its script moves the
+robot by the `robot-*` classes in `logo.svg`: keep them when you redraw it. The
+font, Sora, is in `docs/fonts/` with its license.
 
 ## Release
 
