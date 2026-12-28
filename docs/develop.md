@@ -63,7 +63,8 @@ To try a local build in a project, set its `image:` to
 - `ssh-keys` checks that startup preserves files and symlinks, including
   dangling symlinks, in `~/.ssh`.
 - `ssh` runs tools from both profiles over SSH and compares environment
-  variables, including empty values, Unicode and shell metacharacters.
+  variables, including empty values, Unicode and shell metacharacters. The
+  key is in a group-writable directory, as with a umask of `002`.
 
 **Checkouts and profiles**
 
@@ -90,7 +91,7 @@ To try a local build in a project, set its `image:` to
   It checks that `a+b` and `a%2Bb` have distinct caches and that
   `~/workplace`, a sibling of `~/work`, needs `direnv allow`.
 - `reload` checks that a failed `.envrc` reload unloads the old environment
-  and restores `PATH`.
+  and restores `PATH`, and that direnv's messages appear during a load.
 
 **Cleanup**
 

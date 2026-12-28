@@ -75,8 +75,6 @@ def "main provision" [] {
   # (YARD_VERSION, from the release workflow), or dev for a local build.
   # BUILD_ID is the image's hash, its package's, which differs between
   # architectures.
-  let build_id = ls --long --directory $image_link | get 0.target
-  | path basename | str substring 0..31
   $'
   NAME=Yard
   ID=yard
@@ -84,7 +82,7 @@ def "main provision" [] {
   HOME_URL="https://github.com/hajdak/yard"
   VERSION="($env.YARD_VERSION)"
   VERSION_ID=($env.YARD_VERSION)
-  BUILD_ID=($build_id)
+  BUILD_ID=(image-hash)
   ' | str dedent | save --force /etc/os-release
   ln -sfn /etc/os-release /usr/lib/os-release
 

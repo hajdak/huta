@@ -212,6 +212,11 @@ Profile installation finishes before sshd accepts connections. Yard writes
 the server configuration to `/run/yard/sshd_config` on each start and leaves
 `~/.ssh/sshd_config` untouched. The host key persists in `~/.ssh/host_keys`.
 
+`StrictModes` is off, as `authorized_keys` links into `~/share`, whose
+permissions come from the host. With a umask of `002` its directories are
+group-writable, and sshd would refuse the key. The check protects against other
+accounts, and `dev` is the only one that can log in.
+
 ### The environment of sessions
 
 The container's environment (`PATH`, the `YARD_*` variables, `NIX_LD`, `LANG`,
@@ -348,7 +353,8 @@ json`, as direnv's documentation does, rather than a hook on directory
 changes, so it also notices edits to `.envrc` or `flake.lock`. Even when
 direnv exits with an error, the hook applies the JSON changes that unload
 the previous environment. It removes variables marked as null and keeps
-`PATH` as a list.
+`PATH` as a list. direnv's messages go straight to the terminal, so a long
+first load shows its progress.
 
 `DIRENV_CONFIG` points to `/yard/direnv`, copied from `src/direnv/`.
 The trusted prefix `/home/dev/work/` covers every checkout below it.

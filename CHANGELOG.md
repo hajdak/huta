@@ -13,7 +13,11 @@ What changes for those who use yard. How it's released is in
   dev shell no longer falls back to the previous one. Custom `.envrc` files
   run with Bash's `errexit`, `nounset` and `pipefail` options.
 - Yard 2 requires a fresh `yard-nix` volume. Do not share it with Yard 1
-  containers. Your checkouts and dotfiles stay in their home volumes.
+  containers. Your checkouts and dotfiles stay in their home volumes. See
+  [how to move](README.md#from-1x-to-2).
+- `/yard/image` is now `/yard/packages/image`, and `/yard/profiles/project` and
+  `/yard/profiles/user` are `/yard/packages/project` and `/yard/packages/user`.
+  Change them where your dotfiles or editor settings name them.
 - Commit a `flake.lock` alongside each `flake.nix` in the project and dotfiles.
   `yard install` and `yard setup` require an up-to-date lock for each profile.
   Run `yard update project` or `yard update user` to create or update it.
@@ -37,6 +41,8 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- SSH accepts your key when `~/share/ssh` is group-writable on the host, as a
+  umask of `002` makes it.
 - `yard status profiles` now shows `broken` for a missing generation or
   store path and still reports the other profile.
 - `./build run` and `./build test` clean up temporary repositories and the

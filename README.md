@@ -616,7 +616,32 @@ podman compose up -d
 | `2` | The latest `2.x` |
 
 A new major version, such as `3.0.0`, needs a change in projects: read [what
-changed](CHANGELOG.md) first. Others don't. Projects can use different versions side by side.
+changed](CHANGELOG.md) first. Others don't. Projects can use different versions
+side by side, as long as they have the same major version.
+
+#### From 1.x to 2
+
+Yard 1 and 2 can't share a `/nix` volume: `yard clean` in Yard 1 can delete the
+tools of every Yard 2 project. Your checkouts and dotfiles are in the home
+volumes, and stay.
+
+To move all projects at once, run `podman compose down` in each, then recreate
+the volume:
+
+```sh
+podman volume rm yard-nix
+podman volume create yard-nix
+```
+
+To move them one at a time, create a second volume, and set `volumes.nix.name`
+to it in the `compose.yaml` of each project you move:
+
+```sh
+podman volume create yard-nix-2
+```
+
+Then, for each project, change the image's version, make the [changes to its
+flakes](CHANGELOG.md), and run `podman compose up -d`.
 
 ### Clean up more, or sooner
 

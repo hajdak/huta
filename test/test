@@ -376,6 +376,8 @@ def "main ssh" [] {
   mkdir ~/share/ssh
   let key = '~/share/ssh/id_ed25519' | path expand
   ssh-keygen -q -t ed25519 -N '' -f $key
+  # As a host's umask of 002 makes them.
+  chmod g+w ~/share ~/share/ssh ~/share/ssh/id_ed25519.pub
   let names = [
     YARD_PROJECT_NAME TEST_QUOTES TEST_SPACES TEST_EQUALS TEST_APOSTROPHE
     TEST_DOLLAR TEST_HASH TEST_UNICODE TEST_EMPTY
@@ -516,12 +518,14 @@ def "main workspace" [] {
 
 # A failed reload in interactive Nu unloads the old environment, reports the
 # error and leaves the shell usable. Run the same hook as before each prompt.
+# The first load fails unless direnv's messages are already in the file.
 def "main reload" [] {
   mkdir ~/work/reload
   cd ~/work/reload
-  'export YARD_TEST=loaded
+  'grep --quiet "direnv: loading" errors
+  export YARD_TEST=loaded
   PATH_add bin' | save .envrc
-  let result = nu --execute r#'
+  let output = nu --execute r#'
     let hook = $env.config.hooks.pre_prompt | last
     let path = $env.PATH
     do --env $hook
@@ -533,11 +537,11 @@ def "main reload" [] {
     print ("YARD_TEST" not-in $env)
     print ($env.PATH == $path)
     exit
-  '# | complete
-  print $result
-  assert equal $result.exit_code 0
-  assert str contains $result.stderr 'direnv: error'
-  assert equal ($result.stdout | lines | last 4) [loaded /home/dev/work/reload/bin 'true' 'true']
+  '# err> errors
+  let errors = open --raw errors
+  print $output $errors
+  assert str contains $errors 'direnv: error'
+  assert equal ($output | lines | last 4) [loaded /home/dev/work/reload/bin 'true' 'true']
 }
 
 # yard install installs user even if project fails, and reports it.
