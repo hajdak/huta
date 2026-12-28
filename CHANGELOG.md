@@ -3,7 +3,7 @@
 What changes for those who use yard. How it's released is in
 [docs/develop.md](docs/develop.md#release).
 
-## Unreleased
+## 2.0.0 (2026-12-28)
 
 ### Change in your projects
 
