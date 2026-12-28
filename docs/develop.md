@@ -18,65 +18,84 @@ has them, from its dev shell.
 Put `--` before the command to pass its flags through to the container.
 Without flags, `./build run bash` works too.
 
-`test` and `run` use a container without volumes, so they don't touch your
-store or home. Both remove their temporary repositories and container
-even if setup fails. CI runs `./build test` on every push.
+Both `test` and `run` use a disposable home and Nix store. They remove their
+containers and temporary repositories even if setup fails. The tests also
+use an anonymous Podman volume for `/nix` so two yards can share it. CI
+runs `./build test` on every push.
 
-Both containers have a small project and dotfiles of their own, from `test/`,
-with `lua` and `hello`. The tests also evaluate the README's example flakes,
-which they find by the `<!-- example: … -->` comments. Nothing is
-cloned yet, as on a new machine: in `./build run`, start with `yard setup`. It
-needs the network, as do the tests.
-
-The `start` check verifies that a fresh yard shows the `yard setup` hint
-and starts SSH in development, while CI fails on the empty checkout.
-It also checks that `yard update` reports both missing flakes in order.
-The `build-cleanup` check uses a stand-in for Podman to fail the repository
-copy and verify cleanup for both `run` and `test`.
-The `release-tag` check runs the tag validation step from the release
-workflow against valid and invalid tags.
-The `project-name` check exercises valid names and rejects paths and invalid
-characters. The `entrypoint` check verifies that startup writes
-`/run/yard/sshd_config` and preserves an existing `~/.ssh/sshd_config`.
-The `ssh-keys` check verifies that startup preserves existing files, symlinks
-and dangling symlinks in `~/.ssh`.
-The `ssh` check compares values received over SSH with the container's
-originals, including an empty string, Unicode, spaces, quotes, backslashes,
-equals signs, a dollar sign and a hash sign.
-The `update` check removes the user flake and verifies that both install
-and update report the active profile and leave its tools available.
-The `locks` check verifies that `yard update` creates missing locks,
-`yard install` rejects missing or outdated ones, and one install reports
-both failures when neither profile has a lock.
-The `setup` check covers a missing user flake in development and CI. It also
-checks that dotfiles checkout preserves untracked and ignored files and
-succeeds after the conflicting file is moved aside.
-The `profiles` check pairs a working profile with an absent profile, a
-missing generation and a missing store path. It and the `interrupted` check
-use separate project names to leave the main checkout and profiles intact.
-The `interrupted` check simulates a project with an unborn branch and
-then a missing `HEAD` file. It checks that `yard setup` preserves local
-files and can clone again after the checkout is moved aside.
-The `shadowing` check puts other executables named `nu`, `yard` and
-`yard-start` first on `PATH`. Startup must still run the image's scripts,
-and user commands must still see the modified `PATH`.
-The `ci` check runs the entrypoint with `CI=true` after setup. It keeps
-the test dotfiles to exercise both profiles. The
-[README's CI example](../README.md#set-up-ci) uses a fresh home and skips
-the missing user flake. The check runs Lua
-from the project profile without an `.envrc`, checks a custom `.envrc`,
-then restores `use flake` and checks that the dev shell loads. CI must stop
-if the project lacks `flake.nix` or `flake.lock`, the lock is outdated, or
-the dev shell fails with or without a cached environment. In development,
-the check verifies that startup reports a missing project flake or lock
-and still installs the user profile.
-The `reload` check runs the interactive Nu hook and verifies that a failed
-`.envrc` reload removes the previous workspace's variables and restores `PATH`.
-The `workspace` check verifies that
-`~/workplace`, a sibling of `~/work`, needs `direnv allow`.
+The project and dotfiles in `test/` provide Lua and Hello. In `./build run`,
+start with `yard setup` to clone them and install their tools. Setup and
+the tests need network access.
 
 To try a local build in a project, set its `image:` to
 `localhost/yard:latest`.
+
+### Checks in `./build test`
+
+**Build and examples**
+
+- `syntax` parses the Nu scripts and Bash configuration.
+- `release-tag` runs the release workflow's tag check on valid and invalid tags.
+- `build-cleanup` makes a stand-in for Podman fail during repository copying
+  and checks that both `run` and `test` clean up.
+- `build-run` checks the default shell, arguments passed to Podman,
+  including flags and empty strings, and the exit code returned to the caller.
+- `readme` evaluates the example flakes marked with `<!-- example: … -->`.
+- `readme-ci` checks the README's Compose mounts, CI overrides, cache paths
+  and workflow commands. It parses YAML and checks shell syntax locally.
+
+**Startup and SSH**
+
+- `start` checks the setup hint, missing flakes in development and CI, and
+  SSH startup with a failing `sshd` first on `PATH`.
+- `project-name` accepts valid names and rejects paths and invalid characters.
+- `mark` checks the image root, project timestamp and background refresh.
+- `shadowing` puts other programs named `nu`, `yard` and `yard-start` first
+  on `PATH`. Startup must use the image's scripts and preserve the user's
+  command search order.
+- `entrypoint` checks the working directory, environment, arguments, exit
+  codes and separation of `/run/yard/sshd_config` from the user's files.
+- `ci` runs with no `.envrc`, a custom one and `use flake`. It checks that
+  failed installs or dev shells stop CI, even with a cached environment.
+  It keeps the test dotfiles to exercise both profiles.
+- `ssh-keys` checks that startup preserves files and symlinks, including
+  dangling symlinks, in `~/.ssh`.
+- `ssh` runs tools from both profiles over SSH and compares environment
+  variables, including empty values, Unicode and shell metacharacters.
+
+**Checkouts and profiles**
+
+- `setup` covers missing dotfiles in development and CI, conflicting files
+  and retrying a partial setup.
+- `interrupted` checks that an incomplete checkout keeps local files and
+  setup can clone again after the directory is moved aside.
+- `profiles` pairs a working profile with an absent or broken one.
+- `install` and `update` check that a project failure still lets the user
+  profile proceed. Removing the user flake leaves installed tools available.
+- `history` adds a project tool and reverts the change, checking generation
+  numbers, store paths and the history of both profiles.
+- `locks` checks that updates create missing locks, installs reject missing
+  or outdated locks and both failures are reported together.
+- `list` checks package names, outputs and interactive tables.
+
+**Shell and workspaces**
+
+- `completions` and `welcome` check the interactive shell's commands, flags
+  and greeting.
+- `overrides` checks Yard with user aliases, replacement commands and
+  trash enabled.
+- `workspace` loads worktrees with special characters and a 255-byte path.
+  It checks that `a+b` and `a%2Bb` have distinct caches and that
+  `~/workplace`, a sibling of `~/work`, needs `direnv allow`.
+- `reload` checks that a failed `.envrc` reload unloads the old environment
+  and restores `PATH`.
+
+**Cleanup**
+
+- `clean-dry-run` previews cleanup and checks that nothing was deleted.
+- `clean` checks which projects, workspaces, tools and caches survive.
+- `shared-store` checks that cleanup in a second yard removes an inactive
+  project and keeps the first yard's profiles and workspace.
 
 ## Update the image's tools
 

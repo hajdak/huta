@@ -1,12 +1,13 @@
 #!/usr/bin/env nu
-# Checks an image from inside, in a container without volumes: `build test`
-# runs it. It deletes from /nix and writes to the home directory: never run it
-# in a yard you use.
+# Checks an image from inside a disposable container made by `./build test`.
+# It deletes from /nix and writes to the home directory: never run it in a
+# yard you use.
 
 use std/assert
 
 const self = path self
 const roots = '/nix/var/nix/profiles/yard'
+const arguments = ['true' 'false' 'null' '001' '--flag' '--help' '--' '-v' 'two words' '*.nix' '~' '...' '']
 
 # Before any check, also one run by itself: only `build` sets this repository.
 if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
@@ -17,9 +18,10 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax release-tag build-cleanup project-name mark setup profiles interrupted
+    start syntax release-tag build-cleanup build-run project-name mark setup profiles interrupted
     shadowing entrypoint ci ssh-keys ssh
-    completions overrides welcome list workspace reload install locks update readme clean-dry-run clean
+    completions overrides welcome list workspace reload install history locks update
+    readme readme-ci clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
     if $result.exit_code == 0 {
@@ -48,6 +50,8 @@ def "main start" [] {
     'No flake.nix in /home/dev/work/test, so no project profile: run `yard setup`.'
     'No flake.nix in /home/dev/.config/yard, so no user profile: run `yard setup`.'
   ]
+  # The image's server must start even with a failing sshd earlier on PATH.
+  assert equal (which sshd | get 0.path) '/home/dev/.local/bin/sshd'
   for _ in 1..60 {
     if (ssh-keyscan -p 2222 localhost | complete | get stdout | is-not-empty) { return }
     sleep 500ms
@@ -82,19 +86,12 @@ def "main release-tag" [] {
 
 # Fail the repository copy without access to the host's Podman.
 def "main build-cleanup" [] {
-  cd (mktemp --directory)
-  cp /tmp/test/build .
-  mkdir test/project test/dotfiles/.config/yard tmp
-  touch flake.lock
-  $env.TMPDIR = $env.PWD | path join tmp
-  $env.PATH = [$env.PWD] | append $env.PATH
-  '#!/bin/sh
+  mock-podman '#!/bin/sh
   case "$1" in
     create) echo test-container ;;
     cp) echo "copy failed" >&2; exit 1 ;;
     rm) echo "$@" > removed ;;
-  esac' | save podman
-  chmod +x podman
+  esac'
 
   for command in [run test] {
     let result = nu build $command | complete
@@ -104,6 +101,37 @@ def "main build-cleanup" [] {
     assert (ls --all tmp | is-empty)
     rm removed
   }
+}
+
+# Check the arguments that reach Podman and the exit code that reaches the caller.
+def "main build-run" [] {
+  mock-podman '#!/bin/sh
+  case "$1" in
+    create) printf "%s\0" "$@" > created; echo test-container ;;
+    start) test "$2" = --attach || exit 1; exit 37 ;;
+  esac'
+  for case in [
+    [args expected];
+    [[] [nu --login]]
+    [[echo hello] [echo hello]]
+    [[-- echo ...$arguments] [echo ...$arguments]]
+  ] {
+    let result = nu build run ...$case.args | complete
+    assert equal $result.exit_code 37
+    let created = open --raw created | split row (char nul) | drop 1
+    assert equal ($created | skip until $it == 'yard:test' | skip 1) $case.expected
+  }
+}
+
+def --env mock-podman [script: string] {
+  cd (mktemp --directory)
+  cp /tmp/test/build .
+  mkdir test/project test/dotfiles/.config/yard tmp
+  touch flake.lock
+  $env.TMPDIR = $env.PWD | path join tmp
+  $env.PATH = [$env.PWD] | append $env.PATH
+  $script | save podman
+  chmod +x podman
 }
 
 # Validate names before using them to construct paths.
@@ -260,9 +288,8 @@ def "main entrypoint" [] {
   assert equal (open --raw ~/.ssh/sshd_config) 'personal settings'
   assert str contains (open --raw /run/yard/sshd_config) 'Port 2222'
   assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
-  let args = ['true' 'false' 'null' '001' '--flag' '--help' '--' '-v' 'two words' '*.nix' '~' '...' '']
-  let output = yard-start entrypoint -- printf '<%s>\n' ...$args
-  assert equal ($output | lines | last ($args | length)) ($args | each {|arg| $'<($arg)>' })
+  let output = yard-start entrypoint -- printf '<%s>\n' ...$arguments
+  assert equal ($output | lines | last ($arguments | length)) ($arguments | each {|arg| $'<($arg)>' })
   assert equal (yard-start entrypoint 'true' | complete | get exit_code) 0
   assert equal (yard-start entrypoint 'false' | complete | get exit_code) 1
 }
@@ -450,16 +477,29 @@ def "main workspace" [] {
   print $packages
   assert equal ($packages | select directory name) [{directory: $env.PWD, name: 'lua'}]
 
-  # Its name isn't taken as a pattern.
-  let brackets = '~/work/test[1]' | path expand
-  git worktree add --quiet -b brackets $brackets
-  try {
-    direnv exec $brackets true
-    assert ($brackets in (yard-call 'list workspaces' | get directory))
-  } finally {
-    git worktree remove $brackets
-    rm --recursive --force ($roots | path join 'test/workspaces/+home+dev+work+test[1]')
+  # Include a literal pattern, spaces, Unicode and a path at the filename limit.
+  let long = '/home/dev/work/' | fill --width 255 --character x
+  for dir in ['/home/dev/work/test[1] + ż' $long] {
+    git worktree add --quiet --detach $dir
+    try {
+      direnv exec $dir true
+      assert ($dir in (yard-call 'status workspaces' | get directory))
+      assert ($dir in (yard-call 'list workspaces' | get directory))
+    } finally {
+      git worktree remove $dir
+    }
   }
+
+  # nix-direnv interprets % in watched paths. Use the layout directly to
+  # check that cleanup can remove a%2Bb without removing a+b.
+  for name in ['a+b' 'a%2Bb'] {
+    let dir = $env.PWD | path join $name
+    mkdir $dir
+    'direnv_layout_dir >/dev/null' | save ($dir | path join .envrc)
+    direnv exec $dir true
+    assert ($dir in (yard-call 'status workspaces' | get directory))
+  }
+  rm --recursive 'a%2Bb'
 
   # A sibling whose name starts with "work" still needs approval.
   let outside = '~/workplace' | path expand
@@ -515,6 +555,34 @@ def "main install" [] {
     yard install
   }
   assert-tools
+}
+
+# Adding a tool and reverting the flake changes only the project generation.
+def "main history" [] {
+  cd ~/work/test
+  let before = yard-call 'status profiles'
+  try {
+    let flake = open --raw flake.nix
+    $flake | str replace '[ lua ]' '[ lua hello ]' | save --force flake.nix
+    yard install project
+    let after = yard-call 'status profiles'
+    assert equal $after.0.generation ($before.0.generation + 1)
+    assert not equal $after.0.'store path' $before.0.'store path'
+    assert equal $after.1 $before.1
+    let project = yard history project
+    let user = yard history user
+    assert str contains $project 'hello'
+    assert equal ($user | lines) ['user:']
+    assert equal (yard history | lines) ([...($project | lines) ...($user | lines)])
+  } finally {
+    git restore flake.nix
+    yard install project | ignore
+  }
+  let restored = yard-call 'status profiles'
+  assert equal $restored.0.'store path' $before.0.'store path'
+  assert equal $restored.0.generation ($before.0.generation + 2)
+  assert equal $restored.1 $before.1
+  assert equal (yard history project | lines | where $it =~ 'hello:' | length) 2
 }
 
 # Both profiles require locks in development too. Pin the input to the
@@ -614,21 +682,48 @@ def "main readme" [] {
   }
 }
 
-# yard clean --dry-run shows what's unused, and deletes nothing. Makes what
-# the next check deletes: projects old and recent, by the time of their
-# directory, three workspaces of this one, one of them gone and one outside
-# ~/work, and a large cache.
+# The workflow and both Compose files must agree on the service and its mounts.
+def "main readme-ci" [] {
+  let base = readme-example compose.yaml | from yaml
+  let yard = $base.services.yard
+  assert equal $yard.environment.YARD_PROJECT_NAME '${COMPOSE_PROJECT_NAME}'
+  assert ($yard.environment.YARD_PROJECT_REPO | is-not-empty)
+  assert ('yard:/home/dev' in $yard.volumes)
+  assert ('nix:/nix' in $yard.volumes)
+  assert $base.volumes.nix.external
+
+  let override = readme-example compose.ci.yaml
+  for tag in ['userns_mode: !reset' 'security_opt: !reset' 'volumes: !override' 'volumes: !reset'] {
+    assert str contains $override $tag
+  }
+  let ci = $override | from yaml --ignore-tags | get services.yard
+  assert equal $ci.environment.CI '${CI:-}'
+  assert equal ($ci.volumes | length) 2
+  assert ('.:/home/dev/work/${COMPOSE_PROJECT_NAME}' in $ci.volumes)
+  assert ($ci.volumes | any {|mount| $mount =~ '^\$\{YARD_NIX_DIR:\?[^}]+\}:/nix$' })
+
+  let job = readme-example ci.yaml | from yaml | get jobs.test
+  assert ($job.env.YARD_NIX_DIR | is-not-empty)
+  let cache = $job.steps | compact uses | where uses =~ '^actions/cache/'
+  assert equal ($cache | get with.path) ['${{ env.YARD_NIX_DIR }}' '${{ env.YARD_NIX_DIR }}']
+  let compose = 'docker compose -f compose.yaml -f compose.ci.yaml run --rm -T yard'
+  let scripts = $job.steps | get --optional run | compact
+  for script in $scripts { bash -n -c $script }
+  assert ($'($compose) cargo test' in $scripts)
+  assert str contains ($scripts | str join "\n") $'($compose) yard clean --old-generations'
+}
+
+# Preview deletion of the old project, three workspaces removed by the
+# workspace check and a large cache. Leave everything for the clean check.
 def "main clean-dry-run" [] {
   cd $roots
-  mkdir ~/work/test/a+b /tmp/outside old/user old/workspaces/other recent/user recent/workspaces/other
+  mkdir /tmp/outside old/user old/workspaces/other recent/user recent/workspaces/other
   ln -s user-1-link recent/user/user
   let projects = yard-call 'status projects'
   assert equal ($projects | where project == 'recent' | get 0.profiles) 'user'
   assert equal ($projects | where project == 'test' | get 0.profiles) 'project, user'
-  touch ~/work/test/a+b/.envrc /tmp/outside/.envrc
-  cd test/workspaces
-  mkdir '+home+dev+work+test+a%2Bb' +home+dev+work+test+gone +tmp+outside
-  cd $roots
+  touch /tmp/outside/.envrc
+  mkdir test/workspaces/+tmp+outside
   touch --date '40 days ago' old test recent/workspaces/other
   'unused' | save /tmp/unused
   let unused = nix-store --add /tmp/unused
@@ -640,7 +735,8 @@ def "main clean-dry-run" [] {
   print $output
   assert equal (glob **/*) $before
   assert ($unused | path exists)
-  assert equal ($output | lines | where $it starts-with 'Would delete' | length) 3
+  assert str contains $output 'Would delete the environment of /home/dev/work/test/a%2Bb, which is gone'
+  assert equal ($output | lines | where $it starts-with 'Would delete' | length) 5
   assert ('/nix/cache/large' | path exists)
 }
 
@@ -648,6 +744,7 @@ def "main clean-dry-run" [] {
 # large cache. It keeps the tools and the environment in use.
 def "main clean" [] {
   yard clean --old-generations
+  assert equal (yard history project | lines) ['project:']
   assert not ('/nix/cache/large' | path exists)
   cd $roots
   assert equal (ls | get name | sort) [recent test]
@@ -658,6 +755,19 @@ def "main clean" [] {
   assert-tools
   cd ~/work/test
   assert str contains (direnv exec . lua -v) 'Lua 5'
+  # Undo the artificial age before another yard cleans the same store.
+  touch ($roots | path join test)
+  touch --date '40 days ago' ($roots | path join recent)
+}
+
+# The peer has no access to this home. Its cleanup must keep this yard's roots.
+def "main shared-store" [] {
+  let projects = yard-call 'status projects' | sort-by project
+  assert equal ($projects | get project) [peer test]
+  assert equal ($projects | get 'this yard') [false true]
+  assert equal $projects.0.hash $projects.1.hash
+  assert-tools
+  assert ('/home/dev/work/test' in (yard-call 'list workspaces' | get directory))
 }
 
 def link-target [link: string]: nothing -> string {

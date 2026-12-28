@@ -107,6 +107,11 @@ repository of each and copies them in, for `yard setup` to clone, so the checks
 do what users do. Their flakes have the same only input as yard's, so they get
 its `flake.lock` rather than lock files of their own to update.
 
+`./build test` gives the container an anonymous Podman volume at `/nix`.
+A second yard mounts that same volume with a separate home and runs
+`yard clean`. The first yard checks that its tools and workspace survived.
+Removing the test container also removes the volume.
+
 The image is built from scratch: everything in it comes from the flake,
 including Nix. `docker.io/nixos/nix` only provides a Nix to download with,
 and none of its store ends up in the image.
@@ -363,7 +368,9 @@ modification time, which `yard status` shows.
 Using the path as the directory name makes workspaces easy to find in
 `/nix`. The entire encoded path must fit in one filename on the filesystem
 backing `/nix`, typically 255 bytes. Each literal `+` or `%` takes three
-bytes after encoding.
+bytes after encoding. Yard can decode both, but the bundled nix-direnv
+passes watched paths to `printf` as format strings. A path containing
+`%2B`, for example, can fail to load with `use flake`.
 
 `yard list workspaces` reads the project's directories there. A directory's
 packages are the `nativeBuildInputs` of nix-direnv's cached environment: the

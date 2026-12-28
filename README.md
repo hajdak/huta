@@ -98,6 +98,7 @@ Add these files to the root of the project's repository.
 
 `compose.yaml` describes the container:
 
+<!-- example: compose.yaml -->
 ```yaml
 name: <project>
 
@@ -660,6 +661,7 @@ podman volume create yard-nix
 | A lock file is missing or outdated | Run `yard update project`, then `yard install project`. Use `user` for dotfiles. Review and commit the changed lock. |
 | `yard status profiles` shows `broken` or `not installed` | `broken` means a generation or store path is missing. `not installed` means the profile is absent. Run `yard install project` or `yard install user` to install it. |
 | Workspace tools or variables are missing | Check the checkout's `.envrc` and the error from direnv. Fix the error and run `direnv reload` in that workspace. |
+| `use flake` fails with a `printf` error | Avoid `%` in worktree paths. The bundled nix-direnv can interpret it as a format specifier. |
 
 ## Reference
 

@@ -1,7 +1,6 @@
 #!/usr/bin/env nu
-# Builds the yard image, and tests and runs it in containers without volumes,
-# so on a /nix of their own. Podman is the host's in a yard, and the runner's
-# in CI.
+# Builds the yard image, and tests and runs it with a disposable /nix.
+# Podman is the host's in a yard, and the runner's in CI.
 
 const root = path self .
 const test_image = 'yard:test'
@@ -22,6 +21,7 @@ def "main test" [] {
   main image --tag $test_image
   # Single-line values the SSH check compares with the container's originals.
   let container = create-container [
+    --volume /nix
     --env 'TEST_QUOTES=a "quoted" \ value'
     --env 'TEST_SPACES=hello world'
     --env 'TEST_EQUALS=a=b=c'
@@ -32,22 +32,39 @@ def "main test" [] {
     --env 'TEST_EMPTY='
   ]
   let passed = try {
-    copy-repos $container
+    copy-repos $container --shadow-sshd
     podman cp ($root | path join 'build') $'($container):/tmp/test/build'
     podman cp ($root | path join 'test/test') $'($container):/tmp/test/test'
     podman cp ($root | path join 'README.md') $'($container):/tmp/test/README.md'
     podman cp ($root | path join '.github/workflows/release.yaml') $'($container):/tmp/test/release.yaml'
     podman start $container | ignore
     podman exec $container /tmp/test/test
-    true
+    test-shared-store $container
   } catch {
     print --stderr 'The log of the container:'
     podman logs $container
     false
   } finally {
-    podman rm --force --time 1 $container | ignore
+    podman rm --force --time 1 --volumes $container | ignore
   }
   if not $passed { exit 1 }
+}
+
+# A second yard with its own home cleans the first one's anonymous volume.
+def test-shared-store [container: string]: nothing -> bool {
+  let peer = (
+    podman run --rm --volumes-from $container
+      --env YARD_PROJECT_NAME=peer --env YARD_PROJECT_REPO=/tmp/test/project
+      $test_image yard clean
+    | complete
+  )
+  let check = podman exec $container /tmp/test/test shared-store | complete
+  if $peer.exit_code != 0 or $check.exit_code != 0 {
+    print --stderr 'FAILED  shared-store' $peer.stdout $peer.stderr $check.stdout $check.stderr
+    return false
+  }
+  print 'ok      shared-store'
+  true
 }
 
 # Build the image as yard:test, and run a command in it: by default a shell.
@@ -86,12 +103,17 @@ def create-container [options: list<string>, ...command: string]: nothing -> str
 
 # The host's Podman can't mount a yard's files. Copy both repositories
 # into the container for `yard setup` to clone.
-def copy-repos [container: string] {
+def copy-repos [container: string, --shadow-sshd] {
   let repos = mktemp --directory --tmpdir
   try {
     create-repo project $repos
     create-repo dotfiles $repos --flake-dir '.config/yard'
     podman cp $'($repos)/.' $'($container):/tmp/test'
+    if $shadow_sshd {
+      mkdir ($repos | path join .local/bin)
+      ln -s /yard/packages/image/bin/false ($repos | path join .local/bin/sshd)
+      podman cp ($repos | path join .local) $'($container):/home/dev/'
+    }
   } finally {
     rm --recursive --permanent $repos
   }
