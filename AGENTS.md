@@ -8,6 +8,8 @@
 - Use the latest Nushell conventions and features of the version `flake.lock`
   pins. Check with `help <command>`, not from memory.
 - Add what changes for users to `Unreleased` in [CHANGELOG.md](CHANGELOG.md).
+- Commit only as the configured Git user: no other authors, and no
+  `Co-Authored-By` or other attribution lines in commits and pull requests.
 
 ## Testing
 
