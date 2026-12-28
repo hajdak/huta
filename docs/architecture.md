@@ -195,9 +195,10 @@ up for its project, from its environment, which has to name one:
 6. writes `/etc/environment` and `/run/yard/sshd_config` outside the home volume;
 7. runs the container's command in the project's directory. By default it's
    `/yard/bin/yard-start command`: sshd in the foreground, as `dev` on port 2222, and in
-   the background it marks the project as used every minute. Any other, such as
-   CI's, gets the project's [environment](#workspace-environments), but for
-   yard's own, which don't need it.
+   the background it marks the project as used every minute. Yard's own
+   commands run directly. For other commands, the entrypoint runs
+   `direnv exec .` if the checkout has an `.envrc`, and runs the command
+   directly otherwise.
 
 `yard-start entrypoint` and `./build run` accept strings, booleans and
 `nothing` because Nu parses `true`, `false` and `null` as values. Both
@@ -393,5 +394,6 @@ glibc has built in.
 ## CI
 
 With `CI=true`, a failed install stops the container before its command
-runs, even if the cached `/nix` holds an older profile. The dev shell
-loads separately as described in [Workspace environments](#workspace-environments).
+runs, even if the cached `/nix` holds an older profile. The project profile
+is required even without an `.envrc`. When present, `.envrc` determines
+whether to load the dev shell (see [Workspace environments](#workspace-environments)).

@@ -171,11 +171,22 @@ def "main entrypoint" [] {
   assert equal (yard-start entrypoint 'false' | complete | get exit_code) 1
 }
 
-# CI must stop before the command, even with a working profile and dev shell
-# from a previous run.
+# CI needs a working project profile. A workspace environment is optional,
+# but a failed load must stop the command even with a cached dev shell.
 def "main ci" [] {
   cd ~/work/test
   $env.CI = 'true'
+  try {
+    # Lua comes from the project profile even without the dev shell.
+    rm .envrc
+    let output = yard-start entrypoint -- lua -e 'print(os.getenv("IN_NIX_SHELL") or "unset")'
+    assert equal ($output | lines | last) 'unset'
+
+    'export YARD_TEST=custom' | save .envrc
+    assert equal (yard-start entrypoint printenv YARD_TEST | lines | last) 'custom'
+  } finally {
+    git restore .envrc
+  }
   assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
   try {
     for file in [flake.nix flake.lock] {

@@ -47,11 +47,13 @@ succeeds after the conflicting file is moved aside.
 The `shadowing` check puts other executables named `nu`, `yard` and
 `yard-start` first on `PATH`. Startup must still run the image's scripts,
 and user commands must still see the modified `PATH`.
-The `ci` check runs the entrypoint with `CI=true` after setup. It checks
-that missing project files or an outdated lock file stop the command.
-With a missing project flake or lock, it also checks that development
-startup reports the failure and still installs the user profile. It tests
-a broken dev shell with and without a cached environment.
+The `ci` check runs the entrypoint with `CI=true` after setup. It runs Lua
+from the project profile without an `.envrc`, checks a custom `.envrc`,
+then restores `use flake` and checks that the dev shell loads. CI must stop
+if the project lacks `flake.nix` or `flake.lock`, the lock is outdated, or
+the dev shell fails with or without a cached environment. In development,
+the check verifies that startup reports a missing project flake or lock
+and still installs the user profile.
 The `reload` check runs the interactive Nu hook and verifies that a failed
 `.envrc` reload removes the previous workspace's variables and restores `PATH`.
 The `workspace` check verifies that

@@ -27,8 +27,8 @@ What changes for those who use yard. How it's released is in
 - In the yard's shell, Tab completes yard's commands and flags, and they give
   tables to filter.
 - `yard clean --dry-run` shows what would be deleted.
-- The container's command, such as CI's, runs in the project's directory, with
-  its environment.
+- The container's command, such as CI's, runs in the project's directory
+  with its workspace environment if an `.envrc` is present.
 - SSH sessions receive custom variables from `compose.yaml`. Newlines and
   tabs arrive as literal `\n` and `\t`.
 - Workspaces can be outside `~/work`, after `direnv allow`.

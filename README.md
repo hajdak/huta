@@ -530,9 +530,14 @@ jobs:
           key: ${{ steps.nix.outputs.cache-primary-key }}
 ```
 
-Commands run in the project's checkout with its workspace environment,
-including variables such as `JAVA_HOME`. Yard passes arguments such as
-`true`, `false` and `null` to the command as strings.
+Commands run in the project's checkout. Without an `.envrc`, CI still
+installs the project profile and puts its tools on `PATH`. If your build
+needs the dev shell's tools or variables such as `JAVA_HOME`, commit an
+`.envrc` containing `use flake`. If the file exists but fails to load,
+Yard stops before running the build.
+
+Yard passes arguments such as `true`, `false` and `null` to the command as
+strings.
 
 CI has no dotfiles, so `yard install` reports the missing user flake and
 skips `user`. Put everything the project needs in its own flake.
