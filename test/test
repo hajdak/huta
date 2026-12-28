@@ -466,12 +466,16 @@ def "main overrides" [] {
   assert not ('~/.local/share/Trash/files/trashed' | path expand | path exists)
 }
 
-# Interactive sessions start with the welcome.
+# Interactive sessions start with the welcome, and without Nu writing its default
+# configuration.
 def "main welcome" [] {
   let output = nu --execute exit
   print $output
   let welcome = $'(char --unicode f06a9)Yard: Welcome to project test. For help: yard --help'
   assert ($welcome in ($output | ansi strip | lines))
+  for name in [config.nu env.nu] {
+    assert not ($nu.default-config-dir | path join $name | path exists) $name
+  }
 }
 
 # yard list names the packages of the image and of both profiles.

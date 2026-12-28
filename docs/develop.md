@@ -86,7 +86,7 @@ To try a local build in a project, set its `image:` to
 **Shell and workspaces**
 
 - `completions` and `welcome` check the interactive shell's commands, flags
-  and greeting.
+  and greeting, and that starting it writes no default configuration.
 - `overrides` checks Yard with user aliases, replacement commands and
   trash enabled.
 - `workspace` checks that the README's `watch_file` example refreshes the

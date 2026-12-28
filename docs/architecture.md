@@ -192,7 +192,9 @@ up for its project, from its environment, which has to name one:
 
 1. checks that `YARD_PROJECT_NAME` matches `^[a-z0-9][a-z0-9_-]*$` before
    using it as a directory name in `~/work` and `/nix`, then creates
-   `~/work/<project>`;
+   `~/work/<project>`, and `~/.config/nushell`, as without it Nu's first session
+   writes a default `config.nu` and `env.nu` there, which could conflict with
+   the dotfiles;
 2. links `project` and `user` in `/yard/packages` to the project's profiles;
 3. adds a root for the image package to the project's directory in `/nix`, and
    marks the project as used, for `yard clean`;

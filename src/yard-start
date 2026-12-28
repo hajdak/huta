@@ -52,6 +52,7 @@ def "main entrypoint" [...command: oneof<string, bool, nothing>] {
 def init [] {
   check-environment
   mkdir (project-dir)
+  create-nu-config-dir
   link-packages-to-profiles
   add-image-root
   mark-used
@@ -78,6 +79,13 @@ def check-environment [] {
       help: 'Use lowercase letters, digits, hyphens and underscores. Start with a letter or digit.'
     }
   }
+}
+
+# Without its configuration directory, Nu's first session makes one with a
+# default config.nu and env.nu, which `yard setup` would then find in the way of
+# the dotfiles' own. With one, even empty, it makes neither.
+def create-nu-config-dir [] {
+  mkdir $nu.default-config-dir
 }
 
 # Link the project's profiles, project and user, into packages_dir. The

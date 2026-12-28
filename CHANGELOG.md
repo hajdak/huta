@@ -3,6 +3,12 @@
 What changes for those who use yard. How it's released is in
 [docs/develop.md](docs/develop.md#release).
 
+## Unreleased
+
+- Nu no longer writes a default `config.nu` and `env.nu` to `~/.config/nushell`
+  in a new yard, where they could conflict with the dotfiles. Existing files
+  stay: delete them if you don't use them.
+
 ## 2.0.1 (2026-12-28)
 
 - Updated the image's packages, including nix-direnv 4.0.0, curl 8.24.0,
