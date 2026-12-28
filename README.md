@@ -109,7 +109,7 @@ name: <project>
 
 services:
   yard:
-    image: ghcr.io/hajdak/yard:2.0.0
+    image: ghcr.io/hajdak/yard:2.0.1
     hostname: ${COMPOSE_PROJECT_NAME}-yard
     # dev as your user, and no SELinux separation, for the ~/share mount.
     userns_mode: keep-id:uid=1000,gid=1000
@@ -641,7 +641,7 @@ podman compose up -d
 
 | Tag | |
 |---|---|
-| `2.0.0` | Exactly this version. Recommended, as CI and everyone else use the same |
+| `2.0.1` | Exactly this version. Recommended, as CI and everyone else use the same |
 | `2` | The latest `2.x` |
 
 A new major version, such as `3.0.0`, needs a change in projects: read [what
@@ -784,7 +784,7 @@ the literal characters `\n` and `\t`. Use a file for multiline values.
 | Yard | A project's development container |
 | Project | What a yard is for: a repository, checked out in `~/work/<project>` |
 | Image | What yards run, the same for every project |
-| Version | An image's number, such as `2.0.0`, or `dev` for a local build |
+| Version | An image's number, such as `2.0.1`, or `dev` for a local build |
 | Image hash | The hash in the Nix store path of [`yard-image`](docs/architecture.md#image-hash). Script-only changes can leave it unchanged |
 | Profile | A set of tools on `PATH`: `project`, the project's, or `user`, your own |
 | Generation | A profile as one install left it: the current one, or an old one |

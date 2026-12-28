@@ -3,7 +3,7 @@
 What changes for those who use yard. How it's released is in
 [docs/develop.md](docs/develop.md#release).
 
-## Unreleased
+## 2.0.1 (2026-12-28)
 
 - Updated the image's packages, including nix-direnv 4.0.0, curl 8.24.0,
   GNU Awk 5.4.2 and OpenSSL 3.5.10. Nix 2.35.6+1 includes a fix for curl 8.24.
