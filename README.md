@@ -15,6 +15,8 @@
   ·
   <a href="#advanced-use">Advanced use</a>
   ·
+  <a href="#troubleshooting">Troubleshooting</a>
+  ·
   <a href="#reference">Reference</a>
   ·
   <a href="docs/architecture.md">Architecture</a>
@@ -24,46 +26,43 @@
 
 ## About
 
-Yard gives each of your projects a container to work in: a throwaway one, or one
-you keep for days at a time. Connect over SSH or as a Dev Container, and the
-project's SDKs, your own tools and your coding agents are there, in the versions
-you chose.
+Yard gives you and your coding agents a development container for each
+project. Keep it running for days, or start a fresh one for a single
+agent session or CI job. Connect over SSH or as a Dev Container and work
+with the project's SDKs alongside your own tools.
 
-- **Reproducible.** Every commit pins its dependencies in a lock file. Go back
-  to any commit in a project's history, and build it with the exact ones it had
-  back then.
-- **Declarative.** List the tools a project needs in one file. Yard downloads
-  them and sets them up, on `PATH` and with the variables they need, such as
-  `JAVA_HOME`. No install steps to follow.
-- **Nothing to build.** One image serves every project. A project only adds a
-  few short files, which say what tools it needs.
-- **The same everywhere.** Lock files pin every tool, so your laptop, your
-  colleague's and CI all run the same versions.
-- **Your tools in every project.** Your shell setup, editor and coding agents
-  come from your dotfiles. Update them in minutes, without a new image.
-- **Made for parallel work.** Each worktree gets the tools its own branch asks
-  for, so several agents can work side by side.
-- **Light on disk.** Projects share one package store: what two of them use is
-  downloaded and kept once.
-- **Keeps your work.** Your files, history and tools survive restarts and
-  upgrades.
-- **Keeps to itself.** Everything in it runs without root, and it sees only
-  the host files you share with it.
+- **One image for every project.** Start from a prebuilt image. Add a tool
+  or upgrade an SDK without writing a Dockerfile or rebuilding the image.
+- **Describe your tools once.** List them in `flake.nix`. Yard downloads
+  them, puts them on `PATH` and loads the environment they need, including
+  variables such as `JAVA_HOME`.
+- **The same versions for everyone.** Commit `flake.lock` so your laptop,
+  your teammates and CI use the same project tools.
+- **Reproduce an old build.** Check out an earlier commit to get the
+  tool versions it pinned, even after the team has moved on.
+- **Bring your own setup.** Your editor, shell settings and coding agents
+  come from your dotfiles. Update them independently of the project.
+- **Work on several branches at once.** Try a new JDK in one worktree
+  while an agent fixes a bug in another using the current JDK. Each
+  worktree loads the tools its branch specifies.
+- **Download shared tools once.** Projects that use the same SDK can
+  share one copy on disk.
+- **Keep your work across upgrades.** Replace the container and pick up
+  where you left off. Each project keeps its checkouts, dotfiles and
+  shell history in its own home volume.
+- **Keep project tools off your host.** Tools run as an unprivileged user
+  inside the container. You choose which host directories to share.
 
-Yard is an OCI image, for arm64 and x86-64, usable with Podman, Docker and other
-container engines. Its package management and reproducibility are based on
-[Nix](https://nixos.org): you don't need Nix on your machine, nor to know much
-of it, as the examples below are lists of packages to edit. Its shell and
-scripting are based on [Nushell](https://www.nushell.sh), a functional, strongly
-typed language, whose pipelines pass typed data instead of text.
+Yard is an OCI image for arm64 and x86-64. It works with Podman, Docker
+and other container engines. It includes [Nix](https://nixos.org) for
+package management and [Nushell](https://www.nushell.sh) for the shell
+and scripts. You don't need either on your machine.
 
 ## Getting started
 
-In the examples, replace `<project>` with your project's name, `<port>` with a
-free port, different for each project, and the `git@example.com` addresses with
-those of your repositories. Choose a unique project name for each project
-sharing `yard-nix`. Use lowercase letters, digits, hyphens and underscores,
-starting with a letter or digit.
+Choose a unique `<project>` name and a free `<port>` for each project.
+Use lowercase letters, digits, hyphens and underscores, starting with a
+letter or digit. Replace the `git@example.com` addresses with your own.
 
 The examples use Podman. With Docker, leave `userns_mode` and `security_opt` out
 of `compose.yaml`: they're for Podman.
@@ -82,11 +81,16 @@ Once per machine:
    cp ~/.ssh/id_ed25519.pub ~/share/ssh/id_ed25519.pub
    ```
 
-3. Create the volume for tools, which all yards share:
+3. Create the volume for tools. Each yard using this volume can read and
+   change the others' profiles and cache. Share it only with trusted projects.
 
    ```sh
    podman volume create yard-nix
    ```
+
+   For a separate store, choose a different volume name here and in
+   `volumes.nix.name` in the project's `compose.yaml`. The example also
+   mounts `~/share` separately.
 
 ### Add yard to a project
 
@@ -132,6 +136,10 @@ flake](#the-project-flake)), and `.envrc` loads them in each checkout:
 ```sh
 use flake
 ```
+
+**Keep only trusted checkouts in `~/work`.** Yard lets direnv run any
+`.envrc` there as `dev` without asking, including changes from a pull or
+branch switch. Elsewhere, review the file before running `direnv allow`.
 
 `.devcontainer.json` is for VS Code and other Dev Container clients:
 
@@ -209,14 +217,13 @@ Yard uses the names `yard-project` and `default`, so keep them. Find packages at
 
 ### The user flake
 
-Your own tools, such as coding agents, an editor and a prompt, are in a flake
-in your dotfiles, and so in every project's yard. It's optional. A new yard
-without it has the project's SDKs and the basics. If you later remove the
-flake, `yard install user` and `yard update user` report that the installed
-profile stays active.
+Your dotfiles repository mirrors the layout of your home directory.
+For personal tools, add `.config/yard/flake.nix` and push it to the
+`main` branch of `YARD_DOTFILES_REPO`. On the first checkout, `yard setup`
+uses the project's default branch but always checks out `main` for dotfiles.
 
-Your dotfiles are a Git repository with the files of a home directory, on a
-branch called `main`. Add `.config/yard/flake.nix`, and edit the lists:
+The user flake is optional. Removing it later leaves any installed user
+profile active. To use the example below, edit the package lists.
 
 <!-- example: user -->
 ```nix
@@ -302,17 +309,8 @@ extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc
    yard setup
    ```
 
-   This is needed once per project. The first project on a machine downloads
-   the most; the next ones reuse it.
-
-   If your dotfiles would overwrite files already in `~`, Git lists the
-   conflicts and stops the checkout. Project setup continues. Move the
-   listed files aside and rerun `yard setup`.
-
-   If `yard setup` reports no valid `HEAD` after an interrupted clone, it
-   leaves the project directory untouched. Repair the checkout, or move
-   `~/work/<project>` aside and rerun `yard setup` to clone a fresh copy.
-   Keep the old directory until you've recovered any local work.
+   Run this once per project. If either checkout fails, Yard still tries
+   the other one. See [Troubleshooting](#troubleshooting) for recovery.
 
 4. If a repository has a flake but no `flake.lock` yet, `yard setup` clones
    it and reports that it couldn't install its tools. Create the missing
@@ -349,10 +347,6 @@ each start installs the tools the lock files name before accepting
 connections. If one profile fails to install, the yard starts with that
 profile's previous tools, if any. The other profile can still update.
 Check the log for the error and run `yard install` to try again.
-
-Yard writes the SSH server configuration to `/run/yard/sshd_config` on each
-start. It leaves `~/.ssh/sshd_config` alone and keeps the host key in
-`~/.ssh/host_keys` across container upgrades.
 
 ### Add a tool
 
@@ -402,13 +396,9 @@ git worktree add ../<project>-feature
 cd ../<project>-feature
 ```
 
-The first time takes a moment, and so does a change to its flake. In `~/work`,
-there's no need for `direnv allow`; elsewhere, run it once per workspace.
-
-If the dev shell fails to load, Yard reports the error and unloads the
-previous workspace environment. The installed profiles remain available.
-Fix the error and run `direnv reload` to try again. A failed load also
-stops `direnv exec` before it runs your command.
+The first load and changes to the flake can take a moment. If loading
+fails, Yard unloads the previous environment and keeps the installed
+profiles available. See [Troubleshooting](#troubleshooting).
 
 Custom `.envrc` files run with Bash's `errexit`, `nounset` and `pipefail`
 options. Handle expected failures explicitly and give optional variables
@@ -437,37 +427,39 @@ In the yard's shell, `yard list` gives a table: `yard list | where name =~ git`.
 So do the parts of `yard status`, such as `yard status projects`. Nu scripts get
 them with `use /yard/bin/yard.nu`.
 
-In `yard status profiles`, the `store path` column shows `not installed` if
-the profile is absent and `broken` if its generation or store path is
-missing. Try `yard install project` or `yard install user` to reinstall it.
-
 ### Free disk space
 
-Nothing is deleted automatically, as all yards share one store. Now and then:
+Run cleanup by hand when yards sharing the store have finished installing
+or updating tools. Clearing the shared cache can interrupt those operations.
 
 ```nu
-yard clean --dry-run  # show what would go
+yard clean --dry-run  # preview cleanup
 yard clean            # delete it
 ```
 
-It deletes what hasn't been used for 30 days: whole projects, whose yard
-hasn't run, and old versions of tools. It also deletes the tools of this
-project's worktrees that are gone, and Nix's cache of downloads once it's over
-1 GB. It never deletes your files, and what it deletes is downloaded again when
-needed.
+By default, Yard removes other projects' tools after 30 days of inactivity
+and profile generations replaced more than 30 days ago. It also removes
+environments of deleted workspaces in this project and clears Nix's cache
+if it exceeds 1 GB. Your checkouts and dotfiles stay in their home volumes.
 
-Run `yard clean` when other yards have finished installing or updating
-tools. Clearing the shared cache can interrupt those operations.
+The preview leaves everything in place. Nix counts only packages already
+unused, so cleanup can free more space than the preview shows.
 
 ## Advanced use
 
 ### Set up CI
 
-Commit the project's `flake.nix` and `flake.lock` before running CI. With
-`CI=true`, Yard stops if either file is missing, the lock file needs an update,
-or the project's environment fails to load.
+Commit `flake.nix` and `flake.lock`. With `CI=true`, Yard stops if either
+file is missing, the lock is outdated or a profile fails to install.
+Commands run in the checkout with project tools on `PATH` even without
+an `.envrc`. Commit an `.envrc` containing `use flake` for dev shell
+variables such as `JAVA_HOME`. If `.envrc` is present but fails to load,
+the build command won't run.
 
-Add `compose.ci.yaml` to replace the volumes and SSH key you use locally.
+The following `compose.ci.yaml` replaces your local mounts with the checkout
+and a cached `/nix`. It leaves out your home volume, so Yard skips the
+missing user flake. If you supply a user flake, Yard installs it even with
+`CI=true`. Keep everything the build needs in the project flake.
 
 <!-- example: compose.ci.yaml -->
 ```yaml
@@ -543,18 +535,6 @@ jobs:
           key: ${{ steps.nix.outputs.cache-primary-key }}
 ```
 
-Commands run in the project's checkout. Without an `.envrc`, CI still
-installs the project profile and puts its tools on `PATH`. If your build
-needs the dev shell's tools or variables such as `JAVA_HOME`, commit an
-`.envrc` containing `use flake`. If the file exists but fails to load,
-Yard stops before running the build.
-
-Yard passes arguments such as `true`, `false` and `null` to the command as
-strings.
-
-CI has no dotfiles, so `yard install` reports the missing user flake and
-skips `user`. Put everything the project needs in its own flake.
-
 ### Run containers from a yard
 
 A project that needs containers, such as a database for its tests, uses the
@@ -621,8 +601,6 @@ run as on other Linux distributions, with glibc, libstdc++, zlib and OpenSSL.
 One that needs more says "cannot open shared object file": look for it in Nix
 instead.
 
-`~/.local/bin` is on `PATH`, after the project's tools and your own.
-
 ### Upgrade yard
 
 Change the image's version in `compose.yaml`, and recreate the container:
@@ -649,31 +627,39 @@ yard clean --old-generations  # every old version of tools, however recent
 A program still running from an old version can break after
 `--old-generations`, also in other yards: restart them.
 
-Everything the shared store keeps for yards is in
-`/nix/var/nix/profiles/yard`, a directory for each project. To remove a
-project's tools, delete its directory, and run `yard clean`. Your files aren't
-there.
-
 A `result` link from `nix build` doesn't keep anything from being deleted by
 another yard: use a flake's `yard-project` or `yard-user`.
 
 ### Start over
 
-To install a project's tools from scratch, delete its directory in its yard,
-and restart the container:
+To reinstall one project's tools from scratch, remove its
+[roots in the store](docs/architecture.md#one-nix-store-for-all-projects)
+and restart the container. This leaves the checkout in `~/work` intact.
 
 ```nu
 rm -r /nix/var/nix/profiles/yard/<project>
 ```
 
-To delete all tools of all projects, remove every yard's container, with
-`podman compose down` in each project, and then the volume. Your files are in
-other volumes:
+To reset the shared store, run `podman compose down` in every project
+using `yard-nix`. Then recreate that volume. Home volumes stay intact.
 
 ```sh
 podman volume rm yard-nix
 podman volume create yard-nix
 ```
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| SSH refuses the connection | Run `podman compose logs yard` on the host. SSH starts after profile installation. Check that the port in `~/.ssh/config` matches `compose.yaml`. |
+| SSH reports `Permission denied (publickey)` | Check that `~/share/ssh/id_ed25519.pub` on the host matches the key you use. Yard preserves any existing `~/.ssh/authorized_keys` in the yard. |
+| Git lists files that the dotfiles checkout would overwrite | Move the listed files aside and rerun `yard setup`. |
+| Git can't find `origin/main` during dotfiles setup | Check `YARD_DOTFILES_REPO` and make sure its remote has a `main` branch. Then rerun `yard setup`. |
+| `yard setup` reports no valid `HEAD` | Repair the checkout or move `~/work/<project>` aside and rerun `yard setup`. Keep the old directory until you've recovered your work. |
+| A lock file is missing or outdated | Run `yard update project`, then `yard install project`. Use `user` for dotfiles. Review and commit the changed lock. |
+| `yard status profiles` shows `broken` or `not installed` | `broken` means a generation or store path is missing. `not installed` means the profile is absent. Run `yard install project` or `yard install user` to install it. |
+| Workspace tools or variables are missing | Check the checkout's `.envrc` and the error from direnv. Fix the error and run `direnv reload` in that workspace. |
 
 ## Reference
 
@@ -719,7 +705,8 @@ Set in `compose.yaml`:
 |---|---|
 | `YARD_PROJECT_NAME` | The project's name and directory in `~/work`. Required. Must match `^[a-z0-9][a-z0-9_-]*$` |
 | `YARD_PROJECT_REPO` | The repository `yard setup` clones. Required |
-| `YARD_DOTFILES_REPO` | Your dotfiles' repository |
+| `YARD_DOTFILES_REPO` | Optional dotfiles repository with a `main` branch |
+| `CI` | Set to `true` to stop startup on installation failure. See [Set up CI](#set-up-ci) |
 | `CONTAINER_HOST` | Podman's socket (see [Run containers from a yard](#run-containers-from-a-yard)) |
 | `TZ` | The time zone, such as `Europe/Warsaw`. UTC without it |
 
@@ -732,7 +719,7 @@ the literal characters `\n` and `\t`. Use a file for multiline values.
 | Volume | |
 |---|---|
 | `<project>-yard`, at `/home/dev` | The project's checkouts, your dotfiles and history. `podman compose down -v` deletes it |
-| `yard-nix`, at `/nix` | The tools of all projects. No project's commands delete it |
+| `yard-nix`, at `/nix` | Writable package store, profiles and cache shared by all projects using this volume |
 
 ### Terms
 
@@ -742,7 +729,7 @@ the literal characters `\n` and `\t`. Use a file for multiline values.
 | Project | What a yard is for: a repository, checked out in `~/work/<project>` |
 | Image | What yards run, the same for every project |
 | Version | An image's number, such as `2.0.0`, or `dev` for a local build |
-| Image hash | The hash of what's in an image, whatever its version |
+| Image hash | The hash in the Nix store path of [`yard-image`](docs/architecture.md#image-hash). Script-only changes can leave it unchanged |
 | Profile | A set of tools on `PATH`: `project`, the project's, or `user`, your own |
 | Generation | A profile as one install left it: the current one, or an old one |
 | Workspace | A directory with an `.envrc`, such as a project's main checkout or a worktree |

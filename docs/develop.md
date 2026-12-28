@@ -60,7 +60,10 @@ files and can clone again after the checkout is moved aside.
 The `shadowing` check puts other executables named `nu`, `yard` and
 `yard-start` first on `PATH`. Startup must still run the image's scripts,
 and user commands must still see the modified `PATH`.
-The `ci` check runs the entrypoint with `CI=true` after setup. It runs Lua
+The `ci` check runs the entrypoint with `CI=true` after setup. It keeps
+the test dotfiles to exercise both profiles. The
+[README's CI example](../README.md#set-up-ci) uses a fresh home and skips
+the missing user flake. The check runs Lua
 from the project profile without an `.envrc`, checks a custom `.envrc`,
 then restores `use flake` and checks that the dev shell loads. CI must stop
 if the project lacks `flake.nix` or `flake.lock`, the lock is outdated, or
