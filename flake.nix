@@ -19,6 +19,12 @@
       packages = forAllSystems (
         pkgs:
         let
+          # Use /yard/bin/nix as the fallback too, so nix-direnv doesn't
+          # bring a second Nix into the image.
+          nixDirenv = pkgs.nix-direnv.override {
+            nix = pkgs.writeShellScriptBin "nix" ''exec /yard/bin/nix "$@"'';
+          };
+
           # Libraries for programs built outside Nix, which nix-ld loads them
           # with (NIX_LD_LIBRARY_PATH): libstdc++ for C++ binaries, such as
           # native npm modules and editor servers, and OpenSSL, the library
@@ -93,11 +99,14 @@
               # Each workspace's environment, with yard's configuration in
               # /yard/direnv (see docs/architecture.md).
               direnv
-              # nix-direnv uses the Nix on PATH, /yard/bin/nix. Its fallback,
-              # for when there's none, runs the same one, instead of nixpkgs'
-              # own Nix, which would add about 94 MB to the image.
-              (nix-direnv.override {
-                nix = writeShellScriptBin "nix" ''exec /yard/bin/nix "$@"'';
+              # nix-direnv 4.0 redirects Nix's output to a verbose log.
+              # Keep progress and errors on stderr in the shell and CI.
+              (nixDirenv.overrideAttrs {
+                postFixup = ''
+                  substituteInPlace "$out/share/nix-direnv/direnvrc" \
+                    --replace-fail ' --verbose ' ' ' \
+                    --replace-fail ' 2>"$log_path"' ""
+                '';
               })
             ];
           };

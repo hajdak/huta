@@ -60,6 +60,8 @@ To try a local build in a project, set its `image:` to
 - `ci` runs with no `.envrc`, a custom one and the recommended one. It
   checks that failed installs or dev shells stop CI, even with a cached
   environment, and that loading the workspace preserves a stale lock.
+  It also checks that the prompt's `direnv export json` and the container
+  command both report the original Nix error.
 - `ssh-keys` checks that startup preserves files and symlinks, including
   dangling symlinks, in `~/.ssh`.
 - `ssh` verifies that OpenSSH refuses a group-writable key and accepts it

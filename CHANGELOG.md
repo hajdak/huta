@@ -3,6 +3,13 @@
 What changes for those who use yard. How it's released is in
 [docs/develop.md](docs/develop.md#release).
 
+## Unreleased
+
+- Updated the image's packages, including nix-direnv 4.0.0, curl 8.24.0,
+  GNU Awk 5.4.2 and OpenSSL 3.5.10. Nix 2.35.6+1 includes a fix for curl 8.24.
+- If a custom `.envrc` still calls `nix_direnv_watch_file`, switch to
+  `watch_file`. nix-direnv 4.0 removed the deprecated name.
+
 ## 2.0.0 (2026-12-28)
 
 ### Change in your projects

@@ -392,9 +392,11 @@ passes watched paths to `printf` as format strings. A path containing
 packages are the `nativeBuildInputs` of nix-direnv's cached environment: the
 dev shell's `packages`, without what the standard environment adds to `PATH`.
 
-nix-direnv uses the Nix on `PATH`, `/yard/bin/nix`. nixpkgs' package also
-names a fallback Nix, which would add nixpkgs' own Nix to the image, so the
-image's points at `/yard/bin/nix` too.
+nix-direnv uses the Nix on `PATH`, `/yard/bin/nix`. The image points its
+fallback at the same binary to avoid bundling a second Nix. nix-direnv
+4.0 sends verbose output from `nix print-dev-env` to `nix-output.log`.
+Yard's flake restores normal verbosity and keeps that command's progress
+and errors on stderr so they reach the terminal and CI logs.
 
 ## nix-ld
 

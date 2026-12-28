@@ -413,9 +413,10 @@ git worktree add ../<project>-feature
 cd ../<project>-feature
 ```
 
-The first load and changes to the flake can take a moment. If loading
-fails, Yard unloads the previous environment and keeps the installed
-profiles available. See [Troubleshooting](#troubleshooting).
+The first load and changes to the flake can take a moment. If the dev
+shell fails to load, look for the Nix error in the terminal or CI log.
+Yard unloads the previous environment and keeps the installed profiles
+available. See [Troubleshooting](#troubleshooting).
 
 If `flake.nix` imports a local file such as `tools.nix`, tell direnv to
 watch it before loading the flake. Otherwise a change to that file alone

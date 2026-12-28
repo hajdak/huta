@@ -352,6 +352,9 @@ def "main ci" [] {
     # Keep yard-project valid and break only the dev shell.
     let broken = $flake | str replace 'pkgs.mkShellNoCC' 'throw "broken dev shell"'
     $broken | save --force flake.nix
+    # The interactive prompt must show Nix's error too.
+    let reload = direnv export json | complete
+    assert str contains $reload.stderr 'broken dev shell'
     assert-ci-fails 'broken dev shell'
     with-env {CI: 'false'} { assert-ci-fails 'broken dev shell' }
     rm --recursive ($roots | path join 'test/workspaces/+home+dev+work+test')
