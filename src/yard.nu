@@ -15,11 +15,9 @@ const max_cache_size = 1GB
 # profile, from the flake of what was cloned: user from the dotfiles, project
 # from the project. If one fails, the other is still set up.
 export def setup [] {
-  for-profiles 'set up' [user project] {|name|
-    match $name {
-      user => { setup-dotfiles }
-      project => { setup-project }
-    }
+  for-profiles 'set up' {
+    user: {|| setup-dotfiles }
+    project: {|| setup-project }
   }
 }
 
@@ -72,46 +70,21 @@ def setup-project [] {
 # project's flake, user to yard-user of the dotfiles'. If one fails, the other is
 # still installed.
 export def install [] {
-  for-profiles install [project user] {|name|
-    match $name {
-      project => { install project }
-      user => { install user }
-    }
-  }
-}
-
-# Do something for each profile, and fail at the end if any did: a mistake in
-# the project's flake doesn't keep out the coding agents, which can fix it.
-def for-profiles [verb: string, names: list<string>, action: closure] {
-  mut failed = []
-  for name in $names {
-    let done = try { do $action $name; true } catch {|err|
-      print --stderr $err.msg
-      false
-    }
-    if not $done { $failed ++= [$name] }
-  }
-  if ($failed | is-not-empty) {
-    error make --unspanned {msg: $'Failed to ($verb) ($failed | str join " and "): see above.'}
+  for-profiles install {
+    project: {|| install project }
+    user: {|| install user }
   }
 }
 
 # Install the project's locked tools.
 export def "install project" [] {
-  let dir = project-dir
-  if not ($dir | path join 'flake.nix' | path exists) {
-    error make --unspanned {msg: $'No flake.nix in ($dir).'}
-  }
-  install-profile project $dir
+  install-profile project (flake-dir project --required)
 }
 
 # Install the user's locked tools, if the dotfiles have a flake.
 export def "install user" [] {
-  if not ($user_flake | path join 'flake.nix' | path exists) {
-    report-no-flake user $user_flake $home_dir
-    return
-  }
-  install-profile user $user_flake
+  let dir = flake-dir user
+  if $dir != null { install-profile user $dir }
 }
 
 # Only yard update creates or changes a lock file.
@@ -126,56 +99,68 @@ def install-profile [name: string, dir: string] {
   ^nix build --no-link --no-update-lock-file --profile $profile $installable
 }
 
-# A missing flake leaves an installed profile on PATH.
-def report-no-flake [name: string, flake_dir: string, repo_dir: string] {
-  if (profile-link $name | path exists) {
-    print --stderr $'No flake.nix in ($flake_dir). The installed ($name) profile remains active.'
-    return
-  }
-  let fix = if $name == 'user' and ($env.YARD_DOTFILES_REPO? | is-empty) {
-    'it is optional, and comes from your dotfiles, YARD_DOTFILES_REPO'
-  } else if ($repo_dir | path join '.git' | path exists) {
-    'add one, as the README shows'
-  } else {
-    'run `yard setup`'
-  }
-  print --stderr $'No flake.nix in ($flake_dir), so no ($name) profile: ($fix).'
-}
-
 # Create or update the lock files of both flakes: project and user.
 #
 # Run `yard install` to set the profiles to them. If one fails, the other is
 # still updated.
 export def update [] {
-  for-profiles update [project user] {|name|
-    match $name {
-      project => { update project }
-      user => { update user }
-    }
+  for-profiles update {
+    project: {|| update project }
+    user: {|| update user }
   }
 }
 
 # Create or update the project flake's lock file.
 export def "update project" [] {
-  if not ((project-dir) | path join 'flake.nix' | path exists) {
-    report-no-flake project (project-dir) (project-dir)
-    return
-  }
-  ^nix flake update --flake (project-dir)
+  let dir = flake-dir project
+  if $dir == null { return }
+  ^nix flake update --flake $dir
   print 'Run `yard install project` to apply it, and commit flake.lock.'
 }
 
 # Create or update the dotfiles flake's lock file, for user: coding agents and tools.
 export def "update user" [] {
-  if not ($user_flake | path join 'flake.nix' | path exists) {
-    report-no-flake user $user_flake $home_dir
-    return
-  }
-  ^nix flake update --flake $user_flake
+  let dir = flake-dir user
+  if $dir == null { return }
+  ^nix flake update --flake $dir
   print ($'
     Run `yard install user` to apply it, and commit and push
-    ($user_flake | path join flake.lock).
+    ($dir | path join flake.lock).
     ' | str dedent)
+}
+
+# Run both actions in order, even if the first fails.
+def for-profiles [verb: string, actions: record] {
+  let failed = $actions | items {|name, action|
+    try { do $action; null } catch {|err|
+      print --stderr $err.msg
+      $name
+    }
+  } | compact
+  if ($failed | is-not-empty) {
+    error make --unspanned {msg: $'Failed to ($verb) ($failed | str join " and "): see above.'}
+  }
+}
+
+# Only installing the project requires a flake. Otherwise report its absence
+# and return nothing, leaving any installed profile on PATH.
+def flake-dir [name: string, --required] {
+  let dir = if $name == 'user' { $user_flake } else { project-dir }
+  if ($dir | path join 'flake.nix' | path exists) { return $dir }
+  if $required { error make --unspanned {msg: $'No flake.nix in ($dir).'} }
+  if (profile-link $name | path exists) {
+    print --stderr $'No flake.nix in ($dir). The installed ($name) profile remains active.'
+    return
+  }
+  let repo = if $name == 'user' { $home_dir } else { $dir }
+  let fix = if $name == 'user' and ($env.YARD_DOTFILES_REPO? | is-empty) {
+    'it is optional, and comes from your dotfiles, YARD_DOTFILES_REPO'
+  } else if ($repo | path join '.git' | path exists) {
+    'add one, as the README shows'
+  } else {
+    'run `yard setup`'
+  }
+  print --stderr $'No flake.nix in ($dir), so no ($name) profile: ($fix).'
 }
 
 # Show the state of this yard, and of the /nix it shares with other yards.
@@ -446,7 +431,7 @@ def projects []: nothing -> table {
       hash: (if $image != null { $image.target | path basename | str substring 0..31 })
       profiles: (
         [project user]
-        | where {|profile| $dir.name | path join $profile $profile | path exists --no-symlink }
+        | where {|profile| profile-link $profile --root $dir.name | path exists --no-symlink }
         | str join ', '
       )
       'last used': $dir.modified

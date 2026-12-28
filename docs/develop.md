@@ -30,6 +30,7 @@ needs the network, as do the tests.
 
 The `start` check verifies that a fresh yard shows the `yard setup` hint
 and starts SSH in development, while CI fails on the empty checkout.
+It also checks that `yard update` reports both missing flakes in order.
 The `build-cleanup` check uses a stand-in for Podman to fail the repository
 copy and verify cleanup for both `run` and `test`.
 The `project-name` check exercises valid names and rejects paths and invalid
@@ -42,8 +43,9 @@ originals, including an empty string, Unicode, spaces, quotes, backslashes,
 equals signs, a dollar sign and a hash sign.
 The `update` check removes the user flake and verifies that both install
 and update report the active profile and leave its tools available.
-The `locks` check exercises both profiles. It verifies that `yard update`
-creates missing locks and `yard install` rejects missing or outdated ones.
+The `locks` check verifies that `yard update` creates missing locks,
+`yard install` rejects missing or outdated ones, and one install reports
+both failures when neither profile has a lock.
 The `setup` check covers a missing user flake in development and CI. It also
 checks that dotfiles checkout preserves untracked and ignored files and
 succeeds after the conflicting file is moved aside.

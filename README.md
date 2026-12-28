@@ -376,9 +376,10 @@ yard update   # the latest versions, in both lock files
 yard install  # install them
 ```
 
-Both take `project` or `user` to act on one: `yard update user`, then `yard
-install user`, gets the latest coding agents. Commit and push the changed
-`flake.lock`.
+Both commands try the project first, then the user profile, even if the
+first fails. To update just your coding agents and other personal tools,
+run `yard update user`, then `yard install user`. Use `project` for the
+project's tools alone. Commit and push the changed `flake.lock`.
 
 To undo an update, put the old lock file back, and install again:
 

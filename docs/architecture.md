@@ -59,15 +59,19 @@ project, so `PATH` has them through links at the same path in every yard,
 project's at every start. Each flake's `flake.lock` pins nixpkgs, so every
 machine and CI run gets the same versions.
 
-`yard setup`, container startup and `yard install` use the same installer.
-`yard install project` requires a project flake. If the project directory
+`yard setup` starts with the dotfiles. `yard install` and `yard update`
+start with the project. All three use `for-profiles` to try both in order
+and report any failures together.
+
+`flake-dir` finds each profile's flake for install and update. Only
+`yard install project` requires a flake. Otherwise a missing flake skips
+that profile and Yard reports whether its installed tools remain on `PATH`.
+`install-profile` checks for `flake.lock` and builds with
+`--no-update-lock-file`. Only `yard update` creates or updates the lock.
+
+Setup and container startup use the same installer. If the project directory
 is empty, development startup prompts for `yard setup` and installs only
 the user profile if its flake exists. CI always attempts the project install.
-Both commands use `install-profile` to check for `flake.lock` and build with
-`--no-update-lock-file`. Run `yard update` to create or update the lock.
-If the optional user flake is missing, `yard install user` and
-`yard update user` check whether the profile link still resolves. If it
-does, they report that the installed tools remain on `PATH`.
 
 `yard setup` checks out the dotfiles into an existing home directory.
 It uses `git checkout --no-overwrite-ignore` so even ignored files can

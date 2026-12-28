@@ -40,6 +40,13 @@ def "main start" [] {
   let ci = with-env {CI: 'true'} { nu -c $install | complete }
   assert not equal $ci.exit_code 0
   assert str contains $ci.stderr 'No flake.nix in /home/dev/work/test'
+  # Update skips both absent flakes, in project then user order.
+  let update = yard update | complete
+  assert equal $update.exit_code 0
+  assert equal ($update.stderr | lines) [
+    'No flake.nix in /home/dev/work/test, so no project profile: run `yard setup`.'
+    'No flake.nix in /home/dev/.config/yard, so no user profile: run `yard setup`.'
+  ]
   for _ in 1..60 {
     if (ssh-keyscan -p 2222 localhost | complete | get stdout | is-not-empty) { return }
     sleep 500ms
@@ -466,6 +473,17 @@ def "main install" [] {
 # Both profiles require locks in development too. Pin the input to the
 # revision already downloaded so yard update doesn't follow a moving branch.
 def "main locks" [] {
+  # A combined install reports both failures before it exits.
+  try {
+    rm ~/work/test/flake.lock ~/.config/yard/flake.lock
+    let result = yard install | complete
+    assert not equal $result.exit_code 0
+    assert str contains $result.stderr 'Failed to install project and user:'
+  } finally {
+    git -C ~/work/test restore flake.lock
+    git -C ~ restore .config/yard/flake.lock
+  }
+
   let rev = open --raw /yard/flake.lock | from json | get nodes.nixpkgs.locked.rev
   for it in [[name dir]; [project ~/work/test] [user ~/.config/yard]] {
     cd ($it.dir | path expand)
@@ -554,6 +572,10 @@ def "main readme" [] {
 def "main clean-dry-run" [] {
   cd $roots
   mkdir ~/work/test/a+b /tmp/outside old/user old/workspaces/other recent/user recent/workspaces/other
+  ln -s user-1-link recent/user/user
+  let projects = yard-call 'status projects'
+  assert equal ($projects | where project == 'recent' | get 0.profiles) 'user'
+  assert equal ($projects | where project == 'test' | get 0.profiles) 'project, user'
   touch ~/work/test/a+b/.envrc /tmp/outside/.envrc
   cd test/workspaces
   mkdir '+home+dev+work+test+a%2Bb' +home+dev+work+test+gone +tmp+outside

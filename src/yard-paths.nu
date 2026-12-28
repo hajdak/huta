@@ -62,7 +62,8 @@ export def project-roots-dir []: nothing -> string {
   $roots_dir | path join $env.YARD_PROJECT_NAME
 }
 
-# The profile itself: the link to its current generation.
-export def profile-link [name: string]: nothing -> string {
-  project-roots-dir | path join $name $name
+# The link to the current generation. `yard status projects` also looks
+# in other projects' directories.
+export def profile-link [name: string, --root: string]: nothing -> string {
+  $root | default { project-roots-dir } | path join $name $name
 }
