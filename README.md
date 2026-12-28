@@ -437,6 +437,10 @@ In the yard's shell, `yard list` gives a table: `yard list | where name =~ git`.
 So do the parts of `yard status`, such as `yard status projects`. Nu scripts get
 them with `use /yard/bin/yard.nu`.
 
+In `yard status profiles`, the `store path` column shows `not installed` if
+the profile is absent and `broken` if its generation or store path is
+missing. Try `yard install project` or `yard install user` to reinstall it.
+
 ### Free disk space
 
 Nothing is deleted automatically, as all yards share one store. Now and then:

@@ -17,7 +17,8 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax build-cleanup project-name mark setup interrupted shadowing entrypoint ci ssh-keys ssh
+    start syntax release-tag build-cleanup project-name mark setup profiles interrupted
+    shadowing entrypoint ci ssh-keys ssh
     completions overrides welcome list workspace reload install locks update readme clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
@@ -62,6 +63,21 @@ def "main syntax" [] {
   ]
   | each {|script| assert (nu-check --debug $script) $script }
   bash -n /yard/direnv/direnvrc
+}
+
+# Run the workflow's actual tag check without building or publishing a release.
+def "main release-tag" [] {
+  let jobs = open /tmp/test/release.yaml | get jobs
+  assert equal $jobs.test.needs 'notes'
+  let check = $jobs.notes.steps | where id? == 'tag' | get 0.run
+  for tag in [v0.0.0 v12.3.40 v2.1.0-rc.1 v1.0.0-alpha-beta.0] {
+    with-env {GITHUB_REF_NAME: $tag} { bash -e -c $check }
+  }
+  for tag in [vfoo.bar.baz v2.0.invalid v2.0.0.1 v01.2.3 v1.2.3- v1.2.3-rc.01 v1.2.3+build] {
+    let result = with-env {GITHUB_REF_NAME: $tag} { bash -e -c $check | complete }
+    assert not equal $result.exit_code 0
+    assert str contains $result.stdout 'Invalid release tag'
+  }
 }
 
 # Fail the repository copy without access to the host's Podman.
@@ -172,24 +188,51 @@ def "main setup" [] {
   assert str contains $second.stdout 'The project is already in'
 }
 
+# A missing or broken profile mustn't hide the other one's generation.
+def "main profiles" [] {
+  $env.YARD_PROJECT_NAME = 'profiles'
+  let dir = $roots | path join 'profiles'
+  mkdir ($dir | path join user)
+  try {
+    ln -s ($roots | path join 'test/project') ($dir | path join project)
+    let installed = yard-call 'status profiles' | get 0
+    assert ($installed.generation > 0)
+    assert equal (yard-call 'status profiles' | get 1.'store path') 'not installed'
+    let user = $dir | path join user user
+    ln -s user-1-link $user
+    let broken = {profile: user, generation: null, installed: null, 'store path': broken}
+    assert equal (yard-call 'status profiles') [$installed $broken]
+    ln -s /nix/store/missing ($dir | path join user user-1-link)
+    assert equal (yard-call 'status profiles') [$installed $broken]
+    assert str contains (yard status) 'broken'
+  } finally {
+    rm --recursive $dir
+  }
+}
+
 # An interrupted checkout may have no commit or no HEAD file. The dotfiles
 # in the parent directory mustn't make either look like a working checkout.
 def "main interrupted" [] {
   cd ~/work
-  'local work' | save test/notes
-  git -C test symbolic-ref HEAD refs/heads/unfinished
-  for missing in [false true] {
-    if $missing { rm test/.git/HEAD }
-    let result = yard setup | complete
-    assert not equal $result.exit_code 0
-    assert str contains $result.stderr 'No valid HEAD in /home/dev/work/test'
-    assert equal (open --raw test/notes) 'local work'
+  $env.YARD_PROJECT_NAME = 'interrupted'
+  git init --quiet interrupted
+  try {
+    'local work' | save interrupted/notes
+    for missing in [false true] {
+      if $missing { rm interrupted/.git/HEAD }
+      let result = yard setup | complete
+      assert not equal $result.exit_code 0
+      assert str contains $result.stderr 'No valid HEAD in /home/dev/work/interrupted'
+      assert equal (open --raw interrupted/notes) 'local work'
+    }
+    mv interrupted unfinished
+    yard setup
+    assert equal (open --raw unfinished/notes) 'local work'
+    assert ('interrupted/flake.nix' | path exists)
+    assert ($roots | path join 'interrupted/project/project/bin/lua' | path exists)
+  } finally {
+    rm --recursive --force interrupted unfinished ($roots | path join interrupted)
   }
-  mv test unfinished
-  yard setup
-  assert equal (open --raw unfinished/notes) 'local work'
-  assert ('test/flake.nix' | path exists)
-  assert-tools
 }
 
 # Startup and Yard's own commands use the image even when other programs
@@ -341,8 +384,8 @@ def "main completions" [] {
 # yard works in a session whose config replaces what it uses. Also where rm
 # moves to the trash, which yard clean must not.
 def "main overrides" [] {
-  let config = $nu.default-config-dir | path join 'config.nu'
-  mkdir ($config | path dirname) ($roots | path join 'trashed/user')
+  let config = mktemp --suffix .nu
+  mkdir ($roots | path join 'trashed/user')
   touch --date '40 days ago' ($roots | path join 'trashed')
   '
   $env.config.rm.always_trash = true
@@ -354,13 +397,12 @@ def "main overrides" [] {
   alias git = echo
   alias nix = echo
   ' | save --force $config
-  let output = nu --execute r#'
+  let output = nu --config $config --execute r#'
     let hash = yard status yard | get hash
     yard clean out> /dev/null
     {hash: $hash, projects: (yard status projects | get project)} | to nuon | print
     exit
   '#
-  rm $config
   print $output
   assert equal ($output | lines | last | from nuon) {
     hash: (link-target /yard/packages/image | path basename | str substring 0..31)
@@ -411,10 +453,13 @@ def "main workspace" [] {
   # Its name isn't taken as a pattern.
   let brackets = '~/work/test[1]' | path expand
   git worktree add --quiet -b brackets $brackets
-  direnv exec $brackets true
-  assert ($brackets in (yard-call 'list workspaces' | get directory))
-  git worktree remove $brackets
-  rm --recursive ($roots | path join 'test/workspaces/+home+dev+work+test[1]')
+  try {
+    direnv exec $brackets true
+    assert ($brackets in (yard-call 'list workspaces' | get directory))
+  } finally {
+    git worktree remove $brackets
+    rm --recursive --force ($roots | path join 'test/workspaces/+home+dev+work+test[1]')
+  }
 
   # A sibling whose name starts with "work" still needs approval.
   let outside = '~/workplace' | path expand
@@ -457,16 +502,18 @@ def "main reload" [] {
 
 # yard install installs user even if project fails, and reports it.
 def "main install" [] {
-  rm --recursive ($roots | path join 'test/user')
-  'not a flake' | save --force ~/work/test/flake.nix
-  let result = yard install | complete
-  print $result
-  assert not equal $result.exit_code 0
-  assert str contains $result.stderr 'Failed to install project:'
-  assert-tools
-
-  git -C ~/work/test restore flake.nix
-  yard install
+  try {
+    rm --recursive ($roots | path join 'test/user')
+    'not a flake' | save --force ~/work/test/flake.nix
+    let result = yard install | complete
+    print $result
+    assert not equal $result.exit_code 0
+    assert str contains $result.stderr 'Failed to install project:'
+    assert-tools
+  } finally {
+    git -C ~/work/test restore flake.nix
+    yard install
+  }
   assert-tools
 }
 
@@ -524,26 +571,28 @@ def add-flake-input [] {
 # yard update updates user even if project fails, and reports it. Without
 # dotfiles, there's no user to update.
 def "main update" [] {
-  'not a flake' | save --force ~/work/test/flake.nix
-  '{ outputs = _: { }; }' | save --force ~/.config/yard/flake.nix
-  let result = yard update | complete
-  print $result
-  assert not equal $result.exit_code 0
-  assert str contains $result.stderr 'Failed to update project:'
-  assert str contains $result.stdout 'Run `yard install user`'
-
-  rm ~/.config/yard/flake.nix
-  for command in [install update] {
-    let result = yard $command user | complete
+  try {
+    'not a flake' | save --force ~/work/test/flake.nix
+    '{ outputs = _: { }; }' | save --force ~/.config/yard/flake.nix
+    let result = yard update | complete
     print $result
-    assert equal $result.exit_code 0
-    assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
-    assert str contains $result.stderr 'The installed user profile remains active.'
-    assert equal (^hello) 'Hello, world!'
-  }
+    assert not equal $result.exit_code 0
+    assert str contains $result.stderr 'Failed to update project:'
+    assert str contains $result.stdout 'Run `yard install user`'
 
-  git -C ~/work/test restore .
-  git -C ~ restore .config/yard
+    rm ~/.config/yard/flake.nix
+    for command in [install update] {
+      let result = yard $command user | complete
+      print $result
+      assert equal $result.exit_code 0
+      assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
+      assert str contains $result.stderr 'The installed user profile remains active.'
+      assert equal (^hello) 'Hello, world!'
+    }
+  } finally {
+    git -C ~/work/test restore flake.nix flake.lock
+    git -C ~ restore .config/yard/flake.nix .config/yard/flake.lock
+  }
 }
 
 # The README's example flakes evaluate, with yard's nixpkgs.

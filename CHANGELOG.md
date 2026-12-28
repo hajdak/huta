@@ -36,6 +36,8 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- `yard status profiles` now shows `broken` for a missing generation or
+  store path and still reports the other profile.
 - `./build run` and `./build test` clean up temporary repositories and the
   container when setup fails.
 - `yard setup` reports a project checkout with a missing or invalid `HEAD`

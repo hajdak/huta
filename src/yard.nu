@@ -214,16 +214,22 @@ export def "status workspaces" []: nothing -> table {
 # A profile of this project: its current generation and when it was set.
 def profile-status [name: string]: nothing -> record {
   let profile = profile-link $name
-  if not ($profile | path exists --no-symlink) {
-    return {profile: $name, generation: null, installed: null, 'store path': 'not installed'}
+  let empty = {profile: $name, generation: null, installed: null}
+  if not ($profile | path exists) {
+    let state = if ($profile | path exists --no-symlink) { 'broken' } else { 'not installed' }
+    return {...$empty, 'store path': $state}
   }
-  let generation = %ls --long --directory $profile | get 0.target
+  let generation = %ls --long --directory $profile | get 0.target | default ''
+  let number = $generation | parse --regex '-(?<n>\d+)-link$' | get 0?.n
+  if $number == null { return {...$empty, 'store path': 'broken'} }
   let generation_link = $profile | path dirname | path join $generation
+  let link = %ls --long --directory $generation_link | first
+  if $link.target == null { return {...$empty, 'store path': 'broken'} }
   {
     profile: $name
-    generation: ($generation | parse --regex '-(?<n>\d+)-link$' | get 0.n | into int)
-    installed: (%ls --long --directory $generation_link | get 0.modified)
-    'store path': (%ls --long --directory $generation_link | get 0.target)
+    generation: ($number | into int)
+    installed: $link.modified
+    'store path': $link.target
   }
 }
 

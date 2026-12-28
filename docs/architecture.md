@@ -307,6 +307,12 @@ roots there at any depth, and `nix-collect-garbage` old generations. Nix also
 links some of these from `/nix/var/nix/gcroots/auto`, and removes those links
 itself once what they point to is gone.
 
+`yard status profiles` follows each profile link through its current
+generation to the store. A missing profile link means `not installed`.
+A broken link at either step gives `broken` in the store path column and
+leaves the generation and installation time empty. The other profile
+still reports its own state.
+
 ### Image hash
 
 Nix-built programs run only from `/nix/store`, and the `/nix` volume hides the

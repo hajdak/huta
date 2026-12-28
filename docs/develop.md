@@ -33,6 +33,8 @@ and starts SSH in development, while CI fails on the empty checkout.
 It also checks that `yard update` reports both missing flakes in order.
 The `build-cleanup` check uses a stand-in for Podman to fail the repository
 copy and verify cleanup for both `run` and `test`.
+The `release-tag` check runs the tag validation step from the release
+workflow against valid and invalid tags.
 The `project-name` check exercises valid names and rejects paths and invalid
 characters. The `entrypoint` check verifies that startup writes
 `/run/yard/sshd_config` and preserves an existing `~/.ssh/sshd_config`.
@@ -49,6 +51,9 @@ both failures when neither profile has a lock.
 The `setup` check covers a missing user flake in development and CI. It also
 checks that dotfiles checkout preserves untracked and ignored files and
 succeeds after the conflicting file is moved aside.
+The `profiles` check pairs a working profile with an absent profile, a
+missing generation and a missing store path. It and the `interrupted` check
+use separate project names to leave the main checkout and profiles intact.
 The `interrupted` check simulates a project with an unborn branch and
 then a missing `HEAD` file. It checks that `yard setup` preserves local
 files and can clone again after the checkout is moved aside.
@@ -82,6 +87,10 @@ Nix](architecture.md#static-nix) in the binary cache yet: wait for the
 next one, or restore `flake.lock`.
 
 ## Release
+
+Use a tag of the form `vMAJOR.MINOR.PATCH`, optionally followed by a
+pre-release suffix such as `-rc.1`. Omit build metadata such as `+build.5`.
+The release workflow checks the tag and release notes before starting CI.
 
 In [CHANGELOG.md](../CHANGELOG.md), rename `Unreleased` to the version and its
 date, such as `2.0.0 (2026-12-31)`, commit, and push a version tag:
