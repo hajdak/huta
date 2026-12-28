@@ -34,24 +34,24 @@ with the project's SDKs alongside your own tools.
 - **One image for every project.** Start from a prebuilt image. Add a tool
   or upgrade an SDK without writing a Dockerfile or rebuilding the image.
 - **Describe your tools once.** List them in `flake.nix`. Yard downloads
-  them, puts them on `PATH` and loads the environment they need, including
-  variables such as `JAVA_HOME`.
+  them, puts them on `PATH` and sets the environment variables they need.
 - **The same versions for everyone.** Commit `flake.lock` so your laptop,
   your teammates and CI use the same project tools.
 - **Reproduce an old build.** Check out an earlier commit to get the
   tool versions it pinned, even after the team has moved on.
 - **Bring your own setup.** Your editor, shell settings and coding agents
   come from your dotfiles. Update them independently of the project.
-- **Work on several branches at once.** Try a new JDK in one worktree
-  while an agent fixes a bug in another using the current JDK. Each
+- **Work on several branches at once.** Try a new toolchain in one worktree
+  while an agent fixes a bug in another using the current one. Each
   worktree loads the tools its branch specifies.
 - **Download shared tools once.** Projects that use the same SDK can
   share one copy on disk.
 - **Keep your work across upgrades.** Replace the container and pick up
   where you left off. Each project keeps its checkouts, dotfiles and
   shell history in its own home volume.
-- **Keep project tools off your host.** Tools run as an unprivileged user
-  inside the container. You choose which host directories to share.
+- **Keep your host clean.** Run development tools and coding agents inside
+  the container as an unprivileged user. You choose which host directories
+  to share.
 
 Yard is an OCI image for arm64 and x86-64. It works with Podman, Docker
 and other container engines. It includes [Nix](https://nixos.org) for
@@ -79,7 +79,12 @@ Once per machine:
    ```sh
    mkdir -p ~/share/ssh
    cp ~/.ssh/id_ed25519.pub ~/share/ssh/id_ed25519.pub
+   chmod go-w ~/share ~/share/ssh ~/share/ssh/id_ed25519.pub
    ```
+
+   OpenSSH checks the key and both directories. Keep them writable only
+   by their owner, including when you replace the key. Mount `~/share/ssh`
+   read-only in every yard that uses this share.
 
 3. Create the volume for tools. Each yard using this volume can read and
    change the others' profiles and cache. Share it only with trusted projects.
@@ -120,6 +125,7 @@ services:
       - yard:/home/dev
       - nix:/nix
       - ${HOME}/share:/home/dev/share:rw
+      - ${HOME}/share/ssh:/home/dev/share/ssh:ro
     ports:
       - "127.0.0.1:<port>:2222"
 
@@ -134,16 +140,23 @@ volumes:
 `flake.nix` lists the project's SDKs (see [The project
 flake](#the-project-flake)), and `.envrc` loads them in each checkout:
 
+<!-- example: .envrc -->
 ```sh
-use flake
+use flake . --no-update-lock-file
 ```
+
+This keeps workspace loading from changing `flake.lock`. Run
+`yard update project` when you need to create or update it.
 
 **Keep only trusted checkouts in `~/work`.** Yard lets direnv run any
 `.envrc` there as `dev` without asking, including changes from a pull or
 branch switch. Elsewhere, review the file before running `direnv allow`.
 
-`.devcontainer.json` is for VS Code and other Dev Container clients:
+`.devcontainer.json` is for VS Code and other Dev Container clients.
+Keep `updateRemoteUserUID` off so `dev` keeps UID 1000, the owner of `/nix`,
+even when your Linux user has a different UID.
 
+<!-- example: .devcontainer.json -->
 ```json
 {
   "name": "<project>",
@@ -151,6 +164,7 @@ branch switch. Elsewhere, review the file before running `direnv allow`.
   "service": "yard",
   "workspaceFolder": "/home/dev/work/<project>",
   "remoteUser": "dev",
+  "updateRemoteUserUID": false,
   "overrideCommand": false,
   "shutdownAction": "none"
 }
@@ -310,8 +324,10 @@ extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc
    yard setup
    ```
 
-   Run this once per project. If either checkout fails, Yard still tries
-   the other one. See [Troubleshooting](#troubleshooting) for recovery.
+   If setup fails for one profile, Yard still tries the other. After fixing
+   the problem, rerun `yard setup` to install missing profiles. Use
+   `yard install` to refresh existing ones.
+   See [Troubleshooting](#troubleshooting) for recovery.
 
 4. If a repository has a flake but no `flake.lock` yet, `yard setup` clones
    it and reports that it couldn't install its tools. Create the missing
@@ -401,6 +417,16 @@ The first load and changes to the flake can take a moment. If loading
 fails, Yard unloads the previous environment and keeps the installed
 profiles available. See [Troubleshooting](#troubleshooting).
 
+If `flake.nix` imports a local file such as `tools.nix`, tell direnv to
+watch it before loading the flake. Otherwise a change to that file alone
+can leave the cached dev shell out of date, including in CI.
+
+<!-- example: watch-files -->
+```sh
+watch_file tools.nix
+use flake . --no-update-lock-file
+```
+
 Custom `.envrc` files run with Bash's `errexit`, `nounset` and `pipefail`
 options. Handle expected failures explicitly and give optional variables
 defaults, such as `${PORT:-8080}`.
@@ -453,9 +479,9 @@ unused, so cleanup can free more space than the preview shows.
 Commit `flake.nix` and `flake.lock`. With `CI=true`, Yard stops if either
 file is missing, the lock is outdated or a profile fails to install.
 Commands run in the checkout with project tools on `PATH` even without
-an `.envrc`. Commit an `.envrc` containing `use flake` for dev shell
-variables such as `JAVA_HOME`. If `.envrc` is present but fails to load,
-the build command won't run.
+an `.envrc`. Commit the [project's `.envrc`](#add-yard-to-a-project) for
+dev shell variables such as `JAVA_HOME`. If `.envrc` is present but fails
+to load, the build command won't run.
 
 The following `compose.ci.yaml` replaces your local mounts with the checkout
 and a cached `/nix`. It leaves out your home volume, so Yard skips the
@@ -578,9 +604,11 @@ a key for yards, and add its public half to your Git host:
 ssh-keygen -t ed25519 -f ~/share/ssh/id_ed25519_yard
 ```
 
-At startup, each yard links this key as `~/.ssh/id_ed25519` and your
-machine's public key as `~/.ssh/authorized_keys`. Yard leaves existing files
-and symlinks at either path alone, even if a link's target is missing.
+Every yard using the read-only SSH mount can read this private key.
+Share it only with trusted projects. At startup, each yard links this
+key as `~/.ssh/id_ed25519` and your machine's public key as
+`~/.ssh/authorized_keys`. Yard leaves existing files and symlinks at
+either path alone, even if a link's target is missing.
 
 ### Limit what Podman can reach
 
@@ -679,7 +707,7 @@ podman volume create yard-nix
 | Symptom | What to check |
 |---|---|
 | SSH refuses the connection | Run `podman compose logs yard` on the host. SSH starts after profile installation. Check that the port in `~/.ssh/config` matches `compose.yaml`. |
-| SSH reports `Permission denied (publickey)` | Check that `~/share/ssh/id_ed25519.pub` on the host matches the key you use. Yard preserves any existing `~/.ssh/authorized_keys` in the yard. |
+| SSH reports `Permission denied (publickey)` | Check that the host's public key matches yours. If the logs mention bad modes, run `chmod go-w ~/share ~/share/ssh ~/share/ssh/id_ed25519.pub` on the host. Yard preserves any existing `~/.ssh/authorized_keys` in the yard. |
 | Git lists files that the dotfiles checkout would overwrite | Move the listed files aside and rerun `yard setup`. |
 | Git can't find `origin/main` during dotfiles setup | Check `YARD_DOTFILES_REPO` and make sure its remote has a `main` branch. Then rerun `yard setup`. |
 | `yard setup` reports no valid `HEAD` | Repair the checkout or move `~/work/<project>` aside and rerun `yard setup`. Keep the old directory until you've recovered your work. |

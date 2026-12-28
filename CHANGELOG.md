@@ -7,6 +7,14 @@ What changes for those who use yard. How it's released is in
 
 ### Change in your projects
 
+- Mount `~/share/ssh` read-only as in the [Compose example](README.md#add-yard-to-a-project).
+  OpenSSH checks the permissions of the public key and its directories.
+  On the host, run `chmod go-w ~/share ~/share/ssh ~/share/ssh/id_ed25519.pub`.
+- Set `"updateRemoteUserUID": false` in `.devcontainer.json` so Linux
+  Dev Container clients keep the UID that owns the Nix store.
+- Use `use flake . --no-update-lock-file` in `.envrc` to keep workspace
+  loading from updating the lock. Add `watch_file` before it for local
+  files imported by the flake.
 - `YARD_PROJECT_NAME` must start with a lowercase letter or digit and contain
   only lowercase letters, digits, hyphens and underscores.
 - Workspace environments now load strictly in development and CI. A failed
@@ -41,8 +49,8 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
-- SSH accepts your key when `~/share/ssh` is group-writable on the host, as a
-  umask of `002` makes it.
+- Rerunning `yard setup` after a successful checkout retries missing
+  profiles and skips installed ones.
 - `yard status profiles` now shows `broken` for a missing generation or
   store path and still reports the other profile.
 - `./build run` and `./build test` clean up temporary repositories and the

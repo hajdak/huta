@@ -209,11 +209,26 @@ def "main setup" [] {
   assert ('~/.config/yard/flake.nix' | path expand | path exists)
   assert-tools
 
+  # Both checkouts exist, but neither profile finished installing.
+  rm --recursive ($roots | path join test/project) ($roots | path join test/user)
+  try {
+    rm ~/work/test/flake.lock ~/.config/yard/flake.lock
+    let retry = yard setup | complete
+    assert not equal $retry.exit_code 0
+    assert str contains $retry.stderr 'Failed to set up user and project:'
+  } finally {
+    git -C ~/work/test restore flake.lock
+    git -C ~ restore .config/yard/flake.lock
+  }
+  yard setup
+  assert-tools
+
   let second = yard setup | complete
   print $second
   assert equal $second.exit_code 0
   assert str contains $second.stdout 'The dotfiles are already in'
   assert str contains $second.stdout 'The project is already in'
+  assert not ($second.stdout | str contains 'Installing ')
 }
 
 # A missing or broken profile mustn't hide the other one's generation.
@@ -329,6 +344,9 @@ def "main ci" [] {
     let flake = open --raw flake.nix
     add-flake-input
     assert-ci-fails '--no-update-lock-file'
+    let workspace = direnv exec . true | complete
+    assert not equal $workspace.exit_code 0
+    assert str contains $workspace.stderr '--no-update-lock-file'
     git diff --exit-code -- flake.lock
 
     # Keep yard-project valid and break only the dev shell.
@@ -376,14 +394,19 @@ def "main ssh" [] {
   mkdir ~/share/ssh
   let key = '~/share/ssh/id_ed25519' | path expand
   ssh-keygen -q -t ed25519 -N '' -f $key
-  # As a host's umask of 002 makes them.
+  let options = [-p '2222' -i $key -o BatchMode=yes -o StrictHostKeyChecking=no dev@localhost]
+  # Simulate a host umask of 002, then apply the README's permission fix.
   chmod g+w ~/share ~/share/ssh ~/share/ssh/id_ed25519.pub
+  let denied = ssh ...$options 'print connected' | complete
+  assert not equal $denied.exit_code 0
+  assert str contains $denied.stderr 'Permission denied (publickey)'
+  chmod go-w ~/share ~/share/ssh ~/share/ssh/id_ed25519.pub
   let names = [
     YARD_PROJECT_NAME TEST_QUOTES TEST_SPACES TEST_EQUALS TEST_APOSTROPHE
     TEST_DOLLAR TEST_HASH TEST_UNICODE TEST_EMPTY
   ]
   let output = (
-    ssh -p 2222 -i $key -o BatchMode=yes -o StrictHostKeyChecking=no dev@localhost
+    ssh ...$options
       $'yard status; lua -v; hello; $env | select ($names | str join " ") | to json --raw'
   )
   print $output
@@ -478,6 +501,24 @@ def "main workspace" [] {
   let packages = yard-call 'list workspaces'
   print $packages
   assert equal ($packages | select directory name) [{directory: $env.PWD, name: 'lua'}]
+
+  # Changing an imported file alone must invalidate the cached dev shell.
+  try {
+    let flake = open --raw flake.nix
+    $flake | str replace 'pkgs: with pkgs; [ lua ]' 'import ./tools.nix' | save --force flake.nix
+    readme-example watch-files | save --force .envrc
+    'pkgs: [ pkgs.hello ]' | save tools.nix
+    git add tools.nix
+    direnv exec . true
+    assert equal (yard-call 'list workspaces' | get name) [hello]
+    sleep 1sec
+    'pkgs: [ pkgs.lua ]' | save --force tools.nix
+    direnv exec . true
+    assert equal (yard-call 'list workspaces' | get name) [lua]
+  } finally {
+    git restore .envrc flake.nix
+    git rm --force --quiet tools.nix
+  }
 
   # Include a literal pattern, spaces, Unicode and a path at the filename limit.
   let long = '/home/dev/work/' | fill --width 255 --character x
@@ -696,12 +737,17 @@ def "main readme" [] {
 
 # The workflow and both Compose files must agree on the service and its mounts.
 def "main readme-ci" [] {
+  let devcontainer = readme-example .devcontainer.json | from json --strict
+  assert equal $devcontainer.updateRemoteUserUID false
+  assert equal (readme-example .envrc) (open --raw /tmp/test/project/.envrc | str trim)
   let base = readme-example compose.yaml | from yaml
   let yard = $base.services.yard
   assert equal $yard.environment.YARD_PROJECT_NAME '${COMPOSE_PROJECT_NAME}'
   assert ($yard.environment.YARD_PROJECT_REPO | is-not-empty)
   assert ('yard:/home/dev' in $yard.volumes)
   assert ('nix:/nix' in $yard.volumes)
+  assert ('${HOME}/share:/home/dev/share:rw' in $yard.volumes)
+  assert ('${HOME}/share/ssh:/home/dev/share/ssh:ro' in $yard.volumes)
   assert $base.volumes.nix.external
 
   let override = readme-example compose.ci.yaml

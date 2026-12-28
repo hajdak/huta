@@ -43,8 +43,8 @@ To try a local build in a project, set its `image:` to
 - `readme` evaluates the example flakes marked with `<!-- example: … -->`.
   A local flake replaces `llm-agents`, so it doesn't check that the real one
   has the packages.
-- `readme-ci` checks the README's Compose mounts, CI overrides, cache paths
-  and workflow commands. It parses YAML and checks shell syntax locally.
+- `readme-ci` checks the README's Dev Container UID setting, `.envrc`,
+  Compose mounts, CI overrides, cache paths and workflow commands.
 
 **Startup and SSH**
 
@@ -57,19 +57,19 @@ To try a local build in a project, set its `image:` to
   command search order.
 - `entrypoint` checks the working directory, environment, arguments, exit
   codes and separation of `/run/yard/sshd_config` from the user's files.
-- `ci` runs with no `.envrc`, a custom one and `use flake`. It checks that
-  failed installs or dev shells stop CI, even with a cached environment.
-  It keeps the test dotfiles to exercise both profiles.
+- `ci` runs with no `.envrc`, a custom one and the recommended one. It
+  checks that failed installs or dev shells stop CI, even with a cached
+  environment, and that loading the workspace preserves a stale lock.
 - `ssh-keys` checks that startup preserves files and symlinks, including
   dangling symlinks, in `~/.ssh`.
-- `ssh` runs tools from both profiles over SSH and compares environment
-  variables, including empty values, Unicode and shell metacharacters. The
-  key is in a group-writable directory, as with a umask of `002`.
+- `ssh` verifies that OpenSSH refuses a group-writable key and accepts it
+  after the README's permission fix. It runs both profiles' tools over SSH
+  and checks empty values, Unicode and shell metacharacters.
 
 **Checkouts and profiles**
 
 - `setup` covers missing dotfiles in development and CI, conflicting files
-  and retrying a partial setup.
+  and retrying failed installations while skipping installed profiles.
 - `interrupted` checks that an incomplete checkout keeps local files and
   setup can clone again after the directory is moved aside.
 - `profiles` pairs a working profile with an absent or broken one.
@@ -87,7 +87,9 @@ To try a local build in a project, set its `image:` to
   and greeting.
 - `overrides` checks Yard with user aliases, replacement commands and
   trash enabled.
-- `workspace` loads worktrees with special characters and a 255-byte path.
+- `workspace` checks that the README's `watch_file` example refreshes the
+  shell when only an imported file changes. It also loads worktrees with
+  special characters and a 255-byte path.
   It checks that `a+b` and `a%2Bb` have distinct caches and that
   `~/workplace`, a sibling of `~/work`, needs `direnv allow`.
 - `reload` checks that a failed `.envrc` reload unloads the old environment

@@ -168,16 +168,11 @@ def session-environment []: nothing -> record {
 
 # Each variable as JSON, whose quotes and escapes sshd reads too, but for a line
 # break, which stays \n.
-#
-# Without StrictModes: authorized_keys links into ~/share, a mount from the host,
-# where a umask of 002 makes directories group-writable and sshd would refuse the
-# key. It guards against other accounts, and dev's is the only one here.
 def write-sshd-config [session_env: record] {
   $'
   Port ($sshd_port)
   HostKey ($host_key)
   PidFile none
-  StrictModes no
   UsePAM no
   AllowUsers dev
   PasswordAuthentication no

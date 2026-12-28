@@ -63,7 +63,9 @@ and report any failures together.
 `yard install project` requires a flake. Otherwise a missing flake skips
 that profile and Yard reports whether its installed tools remain on `PATH`.
 `install-profile` checks for `flake.lock` and builds with
-`--no-update-lock-file`. Only `yard update` creates or updates the lock.
+`--no-update-lock-file`. The [recommended `.envrc`](../README.md#add-yard-to-a-project)
+passes the same flag to `use flake`, so loading a workspace leaves lock
+changes to `yard update`.
 
 Setup and container startup use the same installer. If the project directory
 is empty, development startup prompts for `yard setup` and installs only
@@ -80,6 +82,11 @@ For an existing project, `yard setup` checks that `HEAD` resolves to a
 commit. It tells Git to use the project's own `.git` so a damaged checkout
 cannot fall back to the dotfiles repository in `~`. If the check fails,
 Yard leaves the checkout in place for recovery.
+
+After a successful checkout, installation can still fail. On a retry,
+`yard setup` installs any missing profile from the existing checkout.
+If the profile link resolves, setup skips it. Use `yard install` to
+refresh installed profiles.
 
 When configured, each yard checks out the dotfiles in its own home volume.
 Updating the user flake in one yard leaves other yards' checkouts and
@@ -212,10 +219,11 @@ Profile installation finishes before sshd accepts connections. Yard writes
 the server configuration to `/run/yard/sshd_config` on each start and leaves
 `~/.ssh/sshd_config` untouched. The host key persists in `~/.ssh/host_keys`.
 
-`StrictModes` is off, as `authorized_keys` links into `~/share`, whose
-permissions come from the host. With a umask of `002` its directories are
-group-writable, and sshd would refuse the key. The check protects against other
-accounts, and `dev` is the only one that can log in.
+OpenSSH's default `StrictModes` checks ownership and permissions along the
+resolved path of `~/.ssh/authorized_keys`. With Yard's symlink, this includes
+`~/share`, `~/share/ssh` and the public key. The host sets their permissions.
+The Compose example mounts `~/share/ssh` read-only inside the writable
+share. Replacing the key on the host takes effect at the next login.
 
 ### The environment of sessions
 
@@ -258,7 +266,8 @@ download and store it once. Each project has its own directory of roots,
 but every container using the volume runs Nix as `dev` (UID 1000), the
 owner of `/nix`. A process in one yard can change another project's
 profile links. Use separate volumes for projects that need independent
-stores. The example also shares `~/share` through a separate bind mount.
+stores. The Dev Container example disables UID remapping to keep `dev`
+at UID 1000 on Linux. The example also shares `~/share` separately.
 
 Nix locks the store during concurrent installs. The shared cache
 (`NIX_CACHE_HOME=/nix/cache`) holds evaluation results and downloaded
@@ -338,10 +347,11 @@ format.
 Each workspace's environment is its project flake's dev shell, loaded with
 [direnv](https://direnv.net) and
 [nix-direnv](https://github.com/nix-community/nix-direnv), from the
-project's `.envrc`, `use flake`. Only the project has a dev shell: the image
-and `user` are the same in every workspace, and their profiles are on `PATH`.
-nix-direnv caches each environment until the directory's `flake.nix` or
-`flake.lock` changes.
+project's `.envrc` with `use flake . --no-update-lock-file`. The image and
+user profile are the same in every workspace. nix-direnv watches
+`flake.nix` and `flake.lock` to decide when to refresh its cache.
+List other local files the shell depends on with `watch_file` before
+`use flake` (see [Work in several worktrees](../README.md#work-in-several-worktrees)).
 
 In development and CI, `direnvrc` calls `nix_direnv_disallow_fallback` so
 a failed evaluation cannot reuse a previous dev shell. It also enables

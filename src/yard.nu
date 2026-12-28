@@ -27,6 +27,7 @@ def setup-dotfiles [] {
     do { ^git -C $home_dir rev-parse --verify --quiet HEAD } | complete | get exit_code
   ) == 0
   if $is_cloned {
+    if not (profile-link user | path exists) { return (install user) }
     print $'The dotfiles are already in ($home_dir). To install their tools again, run `yard install user`.'
     return
   }
@@ -56,6 +57,7 @@ def setup-project [] {
         msg: $'No valid HEAD in ($dir). Repair the checkout or move it aside and rerun `yard setup`.'
       }
     }
+    if not (profile-link project | path exists) { return (install project) }
     print $'The project is already in ($dir). To install its tools again, run `yard install project`.'
     return
   }
