@@ -678,6 +678,10 @@ A tool that's in more than one place comes from the first:
 
 In a workspace, its environment comes before all of these.
 
+Container startup uses the image's Nu, Yard scripts and SSH server even
+if you install your own versions. In a shell, you can always run the
+image's Yard commands with `/yard/bin/yard`.
+
 ### Environment variables
 
 Set in `compose.yaml`:

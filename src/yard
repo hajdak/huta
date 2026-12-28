@@ -1,5 +1,4 @@
-#!/usr/bin/env nu
-# Nu from the image package, on PATH.
+#!/yard/packages/image/bin/nu
 
 # The commands of yard.nu as a program, for Bash, SSH commands and scripts. A
 # script's subcommands start with main, and a module's with its name.

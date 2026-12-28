@@ -171,7 +171,7 @@ a musl toolchain, which takes long.
 
 ## Container start
 
-The entrypoint, `nix shell /yard/packages/image --command yard-start
+The entrypoint, `nix shell /yard/packages/image --command /yard/bin/yard-start
 entrypoint`, first copies what `/nix` lacks of the image package (see [Image
 hash](#image-hash)). Then `yard-start entrypoint` sets the container
 up for its project, from its environment, which has to name one:
@@ -187,7 +187,7 @@ up for its project, from its environment, which has to name one:
    identity across image rebuilds;
 6. writes `/etc/environment` and sshd's configuration;
 7. runs the container's command in the project's directory. By default it's
-   `yard-start command`: sshd in the foreground, as `dev` on port 2222, and in
+   `/yard/bin/yard-start command`: sshd in the foreground, as `dev` on port 2222, and in
    the background it marks the project as used every minute. Any other, such as
    CI's, gets the project's [environment](#workspace-environments), but for
    yard's own, which don't need it.
@@ -229,6 +229,12 @@ from `/yard/packages/image`.
 which CI doesn't install: a tool that works locally is the one CI gets.
 `~/.local/bin` comes after both profiles, so it can't hide their tools; it
 still comes before the image's.
+
+Startup calls `/yard/bin/yard-start`, `/yard/bin/yard` and
+`/yard/packages/image/bin/sshd` by absolute path. Both scripts name
+`/yard/packages/image/bin/nu` in their shebang. This keeps those programs
+independent of the installed profiles while leaving `PATH` available to
+other tools, including Git, Nix and direnv.
 
 ## One Nix store for all projects
 

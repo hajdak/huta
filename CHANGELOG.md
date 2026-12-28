@@ -33,6 +33,8 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- Installing another `nu`, `yard`, `yard-start` or `sshd` no longer replaces
+  the one Yard uses during container startup.
 - A fresh yard now prompts you to run `yard setup` without reporting an
   installation failure.
 - Container commands and `./build run` now accept `true`, `false` and `null`

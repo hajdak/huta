@@ -89,7 +89,7 @@ COPY --from=bootstrap /out/yard /yard
 COPY --chmod=644 src/yard-paths.nu /yard/bin/
 COPY --chmod=755 src/yard-image /yard/bin/
 ARG YARD_VERSION=dev
-RUN ["yard-image", "provision"]
+RUN ["/yard/bin/yard-image", "provision"]
 # Setup of interactive Nu sessions: the container's environment, from
 # /etc/environment, each workspace's, with direnv, and the welcome.
 COPY src/yard-shell.nu /usr/share/nushell/vendor/autoload/
@@ -108,5 +108,5 @@ COPY --chmod=755 src/yard src/yard-start /yard/bin/
 ENTRYPOINT ["/yard/bin/nix", "shell", \
     "--option", "substituters", "local?root=/yard", \
     "--option", "require-sigs", "false", \
-    "/yard/packages/image", "--command", "yard-start", "entrypoint", "--"]
-CMD ["yard-start", "command"]
+    "/yard/packages/image", "--command", "/yard/bin/yard-start", "entrypoint", "--"]
+CMD ["/yard/bin/yard-start", "command"]

@@ -1,5 +1,4 @@
-#!/usr/bin/env nu
-# Nu from the image package, on PATH.
+#!/yard/packages/image/bin/nu
 
 use std-rfc/str
 use ./yard-paths.nu *
@@ -38,10 +37,13 @@ def "main entrypoint" [...command: oneof<string, bool, nothing>] {
   $env.PATH = $env.PATH | where {|dir| not ($dir | str starts-with '/nix/store/') }
   init
   cd (project-dir)
-  if $command.0? not-in [yard yard-start] and ('.envrc' | path exists) {
-    exec direnv exec . ...$command
+  # Yard's own commands must work even with a broken workspace or profile.
+  match $command.0? {
+    yard | '/yard/bin/yard' => { exec /yard/bin/yard ...($command | skip 1) }
+    yard-start | '/yard/bin/yard-start' => { exec /yard/bin/yard-start ...($command | skip 1) }
+    _ if ('.envrc' | path exists) => { exec direnv exec . ...$command }
+    _ => { exec ...$command }
   }
-  exec ...$command
 }
 
 # Set the container up, at every start. Not a command: the running sshd
@@ -101,16 +103,16 @@ def mark-used [] {
 # keep SSH available so the user can set up or repair the project.
 def install-profiles [] {
   if $env.CI? == 'true' {
-    yard install
+    ^/yard/bin/yard install
     return
   }
   try {
     if (ls --all (project-dir) | is-empty) {
       print --stderr 'Run `yard setup` to clone the project and install its tools.'
       # The dotfiles may already be there after a partial setup.
-      if ($user_flake | path join 'flake.nix' | path exists) { yard install user }
+      if ($user_flake | path join 'flake.nix' | path exists) { ^/yard/bin/yard install user }
     } else {
-      yard install
+      ^/yard/bin/yard install
     }
   } catch {
     print --stderr 'Starting with the profiles as they were: run `yard install` to try again.'
@@ -188,5 +190,5 @@ def write-sshd-config [session_env: record] {
 # refuses to start without one.
 def "main command" [] {
   sh -c 'while sleep 1m; do touch -c "$0"; done &' (project-roots-dir)
-  exec (which sshd | get 0.path) -D -e -f $sshd_config
+  exec /yard/packages/image/bin/sshd -D -e -f $sshd_config
 }

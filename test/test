@@ -17,7 +17,7 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax mark setup entrypoint ci ssh completions overrides welcome list
+    start syntax mark setup shadowing entrypoint ci ssh completions overrides welcome list
     workspace reload install locks update readme clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
@@ -124,6 +124,24 @@ def "main setup" [] {
   assert equal $second.exit_code 0
   assert str contains $second.stdout 'The dotfiles are already in'
   assert str contains $second.stdout 'The project is already in'
+}
+
+# Startup and Yard's own commands use the image even when other programs
+# have the same names. A user command still gets the original PATH.
+def "main shadowing" [] {
+  let bin = mktemp --directory
+  for name in [nu yard yard-start] {
+    ln -s /yard/packages/image/bin/false ($bin | path join $name)
+  }
+  with-env {PATH: ([$bin] | append $env.PATH)} {
+    let result = ^/yard/bin/yard-start entrypoint yard status yard | complete
+    print $result
+    assert equal $result.exit_code 0
+    assert str contains $result.stdout 'Installing /home/dev/work/test#yard-project'
+    assert str contains $result.stdout 'nixpkgs'
+    assert equal (^/yard/bin/yard-start entrypoint -- yard-start --help | complete | get exit_code) 0
+    assert equal (^/yard/bin/yard-start entrypoint which nu | lines | last) ($bin | path join nu)
+  }
 }
 
 # The container's command runs in the project's directory, with its environment.

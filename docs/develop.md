@@ -34,6 +34,9 @@ creates missing locks and `yard install` rejects missing or outdated ones.
 The `setup` check covers a missing user flake in development and CI. It also
 checks that dotfiles checkout preserves untracked and ignored files and
 succeeds after the conflicting file is moved aside.
+The `shadowing` check puts other executables named `nu`, `yard` and
+`yard-start` first on `PATH`. Startup must still run the image's scripts,
+and user commands must still see the modified `PATH`.
 The `ci` check runs the entrypoint with `CI=true` after setup. It checks
 that missing project files or an outdated lock file stop the command. It
 also checks a broken dev shell with and without a cached environment.
