@@ -9,7 +9,7 @@ use ./yard-paths.nu *
 const share_dir = $home_dir | path join 'share'
 const ssh_config_dir = $home_dir | path join '.ssh'
 const host_key = $ssh_config_dir | path join 'host_keys/id_ed25519'
-const sshd_config = $ssh_config_dir | path join 'sshd_config'
+const sshd_config = '/run/yard/sshd_config'
 # sshd runs as dev, so it can't bind port 22 and can only log in dev.
 const sshd_port = 2222
 
@@ -69,6 +69,13 @@ def check-environment [] {
   for name in [YARD_PROJECT_NAME YARD_PROJECT_REPO] {
     if ($env | get --optional $name | is-empty) {
       error make {msg: $"environment variable ($name) is not set"}
+    }
+  }
+  # The Compose project name is a single directory in both ~/work and /nix.
+  if $env.YARD_PROJECT_NAME !~ '^[a-z0-9][a-z0-9_-]*$' {
+    error make --unspanned {
+      msg: 'Invalid YARD_PROJECT_NAME'
+      help: 'Use lowercase letters, digits, hyphens and underscores. Start with a letter or digit.'
     }
   }
 }

@@ -17,7 +17,7 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax mark setup shadowing entrypoint ci ssh completions overrides welcome list
+    start syntax project-name mark setup shadowing entrypoint ci ssh completions overrides welcome list
     workspace reload install locks update readme clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
@@ -55,6 +55,19 @@ def "main syntax" [] {
   ]
   | each {|script| assert (nu-check --debug $script) $script }
   bash -n /yard/direnv/direnvrc
+}
+
+# Validate names before using them to construct paths.
+def "main project-name" [] {
+  let check = 'source /yard/bin/yard-start; check-environment'
+  for name in ['a' '3d_tools-2'] {
+    with-env {YARD_PROJECT_NAME: $name} { nu -c $check }
+  }
+  for name in ['' '.' '..' '../other' '/tmp' 'a/b' '-test' '_test' 'Test' 'a b'] {
+    let result = with-env {YARD_PROJECT_NAME: $name} { nu -c $check | complete }
+    assert not equal $result.exit_code 0
+    assert str contains $result.stderr 'YARD_PROJECT_NAME'
+  }
 }
 
 # The start marks the project as used, and keeps marking it. It adds the
@@ -146,7 +159,10 @@ def "main shadowing" [] {
 
 # The container's command runs in the project's directory, with its environment.
 def "main entrypoint" [] {
+  'personal settings' | save ~/.ssh/sshd_config
   assert equal (yard-start entrypoint pwd | lines | last) ('~/work/test' | path expand)
+  assert equal (open --raw ~/.ssh/sshd_config) 'personal settings'
+  assert str contains (open --raw /run/yard/sshd_config) 'Port 2222'
   assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
   let args = ['true' 'false' 'null' '001' '--flag' '--help' '--' '-v' 'two words' '*.nix' '~' '...' '']
   let output = yard-start entrypoint -- printf '<%s>\n' ...$args
@@ -416,10 +432,14 @@ def "main update" [] {
   assert str contains $result.stdout 'Run `yard install user`'
 
   rm ~/.config/yard/flake.nix
-  let result = yard update user | complete
-  print $result
-  assert equal $result.exit_code 0
-  assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
+  for command in [install update] {
+    let result = yard $command user | complete
+    print $result
+    assert equal $result.exit_code 0
+    assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
+    assert str contains $result.stderr 'The installed user profile remains active.'
+    assert equal (^hello) 'Hello, world!'
+  }
 
   git -C ~/work/test restore .
   git -C ~ restore .config/yard

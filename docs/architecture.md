@@ -65,6 +65,9 @@ is empty, development startup prompts for `yard setup` and installs only
 the user profile if its flake exists. CI always attempts the project install.
 Both commands use `install-profile` to check for `flake.lock` and build with
 `--no-update-lock-file`. Run `yard update` to create or update the lock.
+If the optional user flake is missing, `yard install user` and
+`yard update user` check whether the profile link still resolves. If it
+does, they report that the installed tools remain on `PATH`.
 
 `yard setup` checks out the dotfiles into an existing home directory.
 It uses `git checkout --no-overwrite-ignore` so even ignored files can
@@ -129,7 +132,8 @@ and none of its store ends up in the image.
    `/etc/services`, `/etc/protocols`, `/usr/share/zoneinfo`), creates `/tmp`,
    `/root` and `dev`'s directories, and writes `/etc/os-release` and
    `/etc/nix/nix.conf`. It creates `/etc/environment`, owned by `dev`, for
-   `yard-start` to fill at every start, and lets `dev` add the profile
+   `yard-start` to fill at every start, creates `/run/yard` for `dev` alone
+   (mode `0700`), and lets `dev` add the profile
    links to `/yard/packages`, but not delete root's `image` link (mode
    `1775`). Nothing in the image depends on a project.
 4. The image copies in `yard-shell.nu`, `direnv/` and, last, `yard.nu`,
@@ -176,7 +180,9 @@ entrypoint`, first copies what `/nix` lacks of the image package (see [Image
 hash](#image-hash)). Then `yard-start entrypoint` sets the container
 up for its project, from its environment, which has to name one:
 
-1. creates `~/work/<project>`;
+1. checks that `YARD_PROJECT_NAME` matches `^[a-z0-9][a-z0-9_-]*$` before
+   using it as a directory name in `~/work` and `/nix`, then creates
+   `~/work/<project>`;
 2. links `project` and `user` in `/yard/packages` to the project's profiles;
 3. adds a root for the image package to the project's directory in `/nix`, and
    marks the project as used, for `yard clean`;
@@ -185,7 +191,7 @@ up for its project, from its environment, which has to name one:
 5. links the SSH keys from `~/share/ssh`, without overwriting real key files,
    and creates sshd's host key in the home volume, once, so the yard keeps its
    identity across image rebuilds;
-6. writes `/etc/environment` and sshd's configuration;
+6. writes `/etc/environment` and `/run/yard/sshd_config` outside the home volume;
 7. runs the container's command in the project's directory. By default it's
    `/yard/bin/yard-start command`: sshd in the foreground, as `dev` on port 2222, and in
    the background it marks the project as used every minute. Any other, such as

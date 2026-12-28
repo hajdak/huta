@@ -7,6 +7,8 @@ What changes for those who use yard. How it's released is in
 
 ### Change in your projects
 
+- `YARD_PROJECT_NAME` must start with a lowercase letter or digit and contain
+  only lowercase letters, digits, hyphens and underscores.
 - Workspace environments now load strictly in development and CI. A failed
   dev shell no longer falls back to the previous one. Custom `.envrc` files
   run with Bash's `errexit`, `nounset` and `pipefail` options.
@@ -33,6 +35,10 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- Startup writes the SSH server configuration to `/run/yard/sshd_config`,
+  leaving `~/.ssh/sshd_config` untouched.
+- If you remove the user flake, `yard install user` and `yard update user`
+  now tell you when the installed profile remains active.
 - Installing another `nu`, `yard`, `yard-start` or `sshd` no longer replaces
   the one Yard uses during container startup.
 - A fresh yard now prompts you to run `yard setup` without reporting an

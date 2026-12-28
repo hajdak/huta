@@ -61,7 +61,9 @@ typed language, whose pipelines pass typed data instead of text.
 
 In the examples, replace `<project>` with your project's name, `<port>` with a
 free port, different for each project, and the `git@example.com` addresses with
-those of your repositories.
+those of your repositories. Choose a unique project name for each project
+sharing `yard-nix`. Use lowercase letters, digits, hyphens and underscores,
+starting with a letter or digit.
 
 The examples use Podman. With Docker, leave `userns_mode` and `security_opt` out
 of `compose.yaml`: they're for Podman.
@@ -208,8 +210,10 @@ Yard uses the names `yard-project` and `default`, so keep them. Find packages at
 ### The user flake
 
 Your own tools, such as coding agents, an editor and a prompt, are in a flake
-in your dotfiles, and so in every project's yard. It's optional: without it, a
-yard has the project's SDKs and the basics.
+in your dotfiles, and so in every project's yard. It's optional. A new yard
+without it has the project's SDKs and the basics. If you later remove the
+flake, `yard install user` and `yard update user` report that the installed
+profile stays active.
 
 Your dotfiles are a Git repository with the files of a home directory, on a
 branch called `main`. Add `.config/yard/flake.nix`, and edit the lists:
@@ -339,6 +343,10 @@ A fresh yard prompts you to run `yard setup`. Once the project is cloned,
 each start installs the tools the lock files name before accepting
 connections. If installation fails, for example without network, the yard
 starts with the tools it had. The log says why, and `yard install` tries again.
+
+Yard writes the SSH server configuration to `/run/yard/sshd_config` on each
+start. It leaves `~/.ssh/sshd_config` alone and keeps the host key in
+`~/.ssh/host_keys` across container upgrades.
 
 ### Add a tool
 
@@ -688,7 +696,7 @@ Set in `compose.yaml`:
 
 | Variable | |
 |---|---|
-| `YARD_PROJECT_NAME` | The project's name, and its directory in `~/work`. Required |
+| `YARD_PROJECT_NAME` | The project's name and directory in `~/work`. Required. Must match `^[a-z0-9][a-z0-9_-]*$` |
 | `YARD_PROJECT_REPO` | The repository `yard setup` clones. Required |
 | `YARD_DOTFILES_REPO` | Your dotfiles' repository |
 | `CONTAINER_HOST` | Podman's socket (see [Run containers from a yard](#run-containers-from-a-yard)) |

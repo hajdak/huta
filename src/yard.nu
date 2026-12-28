@@ -120,9 +120,12 @@ def install-profile [name: string, dir: string] {
   ^nix build --no-link --no-update-lock-file --profile $profile $installable
 }
 
-# Say that a profile has no flake, and what to do: its repository isn't cloned
-# yet, or has none.
+# A missing flake leaves an installed profile on PATH.
 def report-no-flake [name: string, flake_dir: string, repo_dir: string] {
+  if (profile-link $name | path exists) {
+    print --stderr $'No flake.nix in ($flake_dir). The installed ($name) profile remains active.'
+    return
+  }
   let fix = if $name == 'user' and ($env.YARD_DOTFILES_REPO? | is-empty) {
     'it is optional, and comes from your dotfiles, YARD_DOTFILES_REPO'
   } else if ($repo_dir | path join '.git' | path exists) {

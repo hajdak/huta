@@ -100,6 +100,9 @@ def "main provision" [] {
   # The container's environment, for what doesn't inherit it: `yard-start
   # entrypoint` writes it at every start, as dev, so it's dev's.
   install -o dev -g dev -m 644 /dev/null /etc/environment
+  # sshd's configuration includes the container's environment and belongs
+  # to this container, outside the home volume.
+  install -d -o dev -g dev -m 700 /run/yard
 
   # Single-quoted: no apostrophes in its comments.
   '

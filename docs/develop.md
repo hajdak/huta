@@ -29,6 +29,11 @@ needs the network, as do the tests.
 
 The `start` check verifies that a fresh yard shows the `yard setup` hint
 and starts SSH in development, while CI fails on the empty checkout.
+The `project-name` check exercises valid names and rejects paths and invalid
+characters. The `entrypoint` check verifies that startup writes
+`/run/yard/sshd_config` and preserves an existing `~/.ssh/sshd_config`.
+The `update` check removes the user flake and verifies that both install
+and update report the active profile and leave its tools available.
 The `locks` check exercises both profiles. It verifies that `yard update`
 creates missing locks and `yard install` rejects missing or outdated ones.
 The `setup` check covers a missing user flake in development and CI. It also
