@@ -19,7 +19,8 @@ Put `--` before the command to pass its flags through to the container.
 Without flags, `./build run bash` works too.
 
 `test` and `run` use a container without volumes, so they don't touch your
-store or home. CI runs `./build test` on every push.
+store or home. Both remove their temporary repositories and container
+even if setup fails. CI runs `./build test` on every push.
 
 Both containers have a small project and dotfiles of their own, from `test/`,
 with `lua` and `hello`. The tests also evaluate the README's example flakes,
@@ -29,6 +30,8 @@ needs the network, as do the tests.
 
 The `start` check verifies that a fresh yard shows the `yard setup` hint
 and starts SSH in development, while CI fails on the empty checkout.
+The `build-cleanup` check uses a stand-in for Podman to fail the repository
+copy and verify cleanup for both `run` and `test`.
 The `project-name` check exercises valid names and rejects paths and invalid
 characters. The `entrypoint` check verifies that startup writes
 `/run/yard/sshd_config` and preserves an existing `~/.ssh/sshd_config`.

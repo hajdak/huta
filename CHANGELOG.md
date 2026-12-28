@@ -36,6 +36,8 @@ What changes for those who use yard. How it's released is in
 
 ### Fixed
 
+- `./build run` and `./build test` clean up temporary repositories and the
+  container when setup fails.
 - `yard setup` reports a project checkout with a missing or invalid `HEAD`
   and leaves its files untouched. Move it aside and rerun setup to clone again.
 - Startup preserves existing SSH key symlinks, even if the target is missing.

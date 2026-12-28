@@ -451,6 +451,9 @@ project's worktrees that are gone, and Nix's cache of downloads once it's over
 1 GB. It never deletes your files, and what it deletes is downloaded again when
 needed.
 
+Run `yard clean` when other yards have finished installing or updating
+tools. Clearing the shared cache can interrupt those operations.
+
 ## Advanced use
 
 ### Set up CI

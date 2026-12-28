@@ -264,8 +264,9 @@ of them. A new project's yard installs its own profiles, downloading only the
 store paths that aren't there yet. Two containers can install at the same
 time, as Nix locks the store. Nix's cache (`/nix/cache`, `NIX_CACHE_HOME`) is
 in the volume too, so evaluation results and downloaded flake sources are
-shared. `yard clean` deletes it once it's over 1 GB: Nix downloads again what it
-needs.
+shared. Once the cache exceeds 1 GB, `yard clean` deletes it without
+checking whether other yards are using it. An install or update in
+progress may fail. Retry it after cleanup so Nix can fetch what it needs.
 
 Nix runs single-user as `dev`, without a daemon and without root: `dev` owns
 `/nix`.
@@ -366,6 +367,11 @@ direnv's configuration is yard's, in `/yard/direnv` (`DIRENV_CONFIG`, from
   or `%` in the path itself, so `yard clean` can read the path back and delete
   those whose workspace is gone. Every load sets its time, which `yard
   status` shows.
+
+Using the path as the directory name makes workspaces easy to find in
+`/nix`. The entire encoded path must fit in one filename on the filesystem
+backing `/nix`, typically 255 bytes. Each literal `+` or `%` takes three
+bytes after encoding.
 
 `yard list workspaces` reads the project's directories there. A directory's
 packages are the `nativeBuildInputs` of nix-direnv's cached environment: the

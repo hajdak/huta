@@ -17,7 +17,7 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax project-name mark setup interrupted shadowing entrypoint ci ssh-keys ssh
+    start syntax build-cleanup project-name mark setup interrupted shadowing entrypoint ci ssh-keys ssh
     completions overrides welcome list workspace reload install locks update readme clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
@@ -55,6 +55,32 @@ def "main syntax" [] {
   ]
   | each {|script| assert (nu-check --debug $script) $script }
   bash -n /yard/direnv/direnvrc
+}
+
+# Fail the repository copy without access to the host's Podman.
+def "main build-cleanup" [] {
+  cd (mktemp --directory)
+  cp /tmp/test/build .
+  mkdir test/project test/dotfiles/.config/yard tmp
+  touch flake.lock
+  $env.TMPDIR = $env.PWD | path join tmp
+  $env.PATH = [$env.PWD] | append $env.PATH
+  '#!/bin/sh
+  case "$1" in
+    create) echo test-container ;;
+    cp) echo "copy failed" >&2; exit 1 ;;
+    rm) echo "$@" > removed ;;
+  esac' | save podman
+  chmod +x podman
+
+  for command in [run test] {
+    let result = nu build $command | complete
+    assert not equal $result.exit_code 0
+    assert str contains $result.stderr 'copy failed'
+    assert str contains (open --raw removed) 'test-container'
+    assert (ls --all tmp | is-empty)
+    rm removed
+  }
 }
 
 # Validate names before using them to construct paths.

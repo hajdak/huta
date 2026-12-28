@@ -32,17 +32,20 @@ def "main test" [] {
     --env 'TEST_EMPTY='
   ]
   let passed = try {
+    copy-repos $container
+    podman cp ($root | path join 'build') $'($container):/tmp/test/build'
     podman cp ($root | path join 'test/test') $'($container):/tmp/test/test'
     podman cp ($root | path join 'README.md') $'($container):/tmp/test/README.md'
     podman start $container | ignore
     podman exec $container /tmp/test/test
     true
-  } catch { false }
-  if not $passed {
+  } catch {
     print --stderr 'The log of the container:'
     podman logs $container
+    false
+  } finally {
+    podman rm --force --time 1 $container | ignore
   }
-  podman rm --force --time 1 $container | ignore
   if not $passed { exit 1 }
 }
 
@@ -58,28 +61,39 @@ def "main run" [...command: oneof<string, bool, nothing>] {
     $command | each { default 'null' | into string }
   }
   let terminal = if (is-terminal --stdin) { [--interactive --tty] } else { [] }
-  let container = create-container [--rm ...$terminal] ...$command
   let interactive = if ($terminal | is-empty) { [] } else { [--interactive] }
-  podman start --attach ...$interactive $container
+  let container = create-container [--rm ...$terminal] ...$command
+  try {
+    copy-repos $container
+    podman start --attach ...$interactive $container
+  } finally {
+    # --rm handles exits, but a failure before startup leaves the container.
+    podman rm --ignore $container | ignore
+  }
 }
 
-# Create a container of yard:test, with repositories of the project and the
-# dotfiles in test/ for `yard setup` to clone. Copied, as the host's Podman
-# can't mount a yard's files.
+# Return the container ID before copying anything so the caller can clean up.
 def create-container [options: list<string>, ...command: string]: nothing -> string {
-  let repos = mktemp --directory --tmpdir
-  create-repo project $repos
-  create-repo dotfiles $repos --flake-dir '.config/yard'
-  let container = (
+  (
     podman create ...$options
       --env YARD_PROJECT_NAME=test
       --env YARD_PROJECT_REPO=/tmp/test/project
       --env YARD_DOTFILES_REPO=/tmp/test/dotfiles
       $test_image ...$command
   )
-  podman cp $'($repos)/.' $'($container):/tmp/test'
-  rm --recursive $repos
-  $container
+}
+
+# The host's Podman can't mount a yard's files. Copy both repositories
+# into the container for `yard setup` to clone.
+def copy-repos [container: string] {
+  let repos = mktemp --directory --tmpdir
+  try {
+    create-repo project $repos
+    create-repo dotfiles $repos --flake-dir '.config/yard'
+    podman cp $'($repos)/.' $'($container):/tmp/test'
+  } finally {
+    rm --recursive --permanent $repos
+  }
 }
 
 # Make a Git repository of a directory in test/. Its flake gets Yard's
