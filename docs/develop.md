@@ -21,7 +21,7 @@ Without flags, `./build run bash` works too.
 Both `test` and `run` use a disposable home and Nix store. They remove their
 containers and temporary repositories even if setup fails. The tests also
 use an anonymous Podman volume for `/nix` so two yards can share it. CI
-runs `./build test` on every push.
+runs `./build test` on every push, and for pull requests from forks.
 
 The project and dotfiles in `test/` provide Lua and Hello. In `./build run`,
 start with `yard setup` to clone them and install their tools. Setup and
