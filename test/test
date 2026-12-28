@@ -663,19 +663,27 @@ def "main update" [] {
   }
 }
 
-# The README's example flakes evaluate, with yard's nixpkgs.
+# The README's example flakes evaluate, with yard's nixpkgs. A local flake
+# stands in for llm-agents, which isn't in yard's flake.lock: Nix would ask
+# GitHub for its latest commit.
 def "main readme" [] {
   let system = $'(uname | get machine)-linux'
+  let agents = mktemp --directory
+  $'{ outputs = { self }: { packages.($system) = { claude-code = self; codex = self; }; }; }'
+  | save ($agents | path join 'flake.nix')
   for it in [
-    [example outputs];
-    [project [$'packages.($system).yard-project' $'devShells.($system).default']]
-    [user [$'packages.($system).yard-user']]
+    [example outputs options];
+    [project [$'packages.($system).yard-project' $'devShells.($system).default'] []]
+    [user [$'packages.($system).yard-user'] [--override-input llm-agents $'path:($agents)']]
   ] {
     let dir = mktemp --directory
     readme-example $it.example | save ($dir | path join 'flake.nix')
     cp /yard/flake.lock $dir
     for output in $it.outputs {
-      let result = nix eval --no-write-lock-file $'path:($dir)#($output).drvPath' | complete
+      let result = (
+        nix eval --no-write-lock-file ...$it.options $'path:($dir)#($output).drvPath'
+        | complete
+      )
       print $result
       assert equal $result.exit_code 0 $it.example
     }

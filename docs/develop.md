@@ -41,6 +41,8 @@ To try a local build in a project, set its `image:` to
 - `build-run` checks the default shell, arguments passed to Podman,
   including flags and empty strings, and the exit code returned to the caller.
 - `readme` evaluates the example flakes marked with `<!-- example: … -->`.
+  A local flake replaces `llm-agents`, so it doesn't check that the real one
+  has the packages.
 - `readme-ci` checks the README's Compose mounts, CI overrides, cache paths
   and workflow commands. It parses YAML and checks shell syntax locally.
 
