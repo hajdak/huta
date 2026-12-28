@@ -74,6 +74,11 @@ It uses `git checkout --no-overwrite-ignore` so even ignored files can
 block checkout. After a conflict, `HEAD` still has no commit, so the next
 `yard setup` retries the checkout.
 
+For an existing project, `yard setup` checks that `HEAD` resolves to a
+commit. It tells Git to use the project's own `.git` so a damaged checkout
+cannot fall back to the dotfiles repository in `~`. If the check fails,
+Yard leaves the checkout in place for recovery.
+
 `user` is the same in every project, so its flake is in the dotfiles
 repository rather than in each project. Updating the coding agents there never
 touches a project's repository, nor the image. Each of the flake's inputs

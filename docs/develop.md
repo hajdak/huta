@@ -44,6 +44,9 @@ creates missing locks and `yard install` rejects missing or outdated ones.
 The `setup` check covers a missing user flake in development and CI. It also
 checks that dotfiles checkout preserves untracked and ignored files and
 succeeds after the conflicting file is moved aside.
+The `interrupted` check simulates a project with an unborn branch and
+then a missing `HEAD` file. It checks that `yard setup` preserves local
+files and can clone again after the checkout is moved aside.
 The `shadowing` check puts other executables named `nu`, `yard` and
 `yard-start` first on `PATH`. Startup must still run the image's scripts,
 and user commands must still see the modified `PATH`.

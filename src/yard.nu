@@ -50,13 +50,19 @@ def setup-dotfiles [] {
 
 def setup-project [] {
   let dir = project-dir
-  if ($dir | path join '.git' | path exists) {
+  if ($dir | path join '.git' | path exists --no-symlink) {
+    # Don't let Git find the dotfiles in a parent if the project's .git is broken.
+    let head = ^git -C $dir --git-dir=.git rev-parse --verify --quiet 'HEAD^{commit}' | complete
+    if $head.exit_code != 0 {
+      error make --unspanned {
+        msg: $'No valid HEAD in ($dir). Repair the checkout or move it aside and rerun `yard setup`.'
+      }
+    }
     print $'The project is already in ($dir). To install its tools again, run `yard install project`.'
     return
   }
   print $'Cloning project from ($env.YARD_PROJECT_REPO) into ($dir)'
-  %cd $dir
-  ^git clone $env.YARD_PROJECT_REPO .
+  ^git clone $env.YARD_PROJECT_REPO $dir
   install project
 }
 

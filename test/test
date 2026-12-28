@@ -17,7 +17,7 @@ if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
 # process of its own, whose output is shown only if it fails.
 def main [] {
   let failed = [
-    start syntax project-name mark setup shadowing entrypoint ci ssh-keys ssh
+    start syntax project-name mark setup interrupted shadowing entrypoint ci ssh-keys ssh
     completions overrides welcome list workspace reload install locks update readme clean-dry-run clean
   ] | where {|name|
     let result = ^$self $name | complete
@@ -137,6 +137,26 @@ def "main setup" [] {
   assert equal $second.exit_code 0
   assert str contains $second.stdout 'The dotfiles are already in'
   assert str contains $second.stdout 'The project is already in'
+}
+
+# An interrupted checkout may have no commit or no HEAD file. The dotfiles
+# in the parent directory mustn't make either look like a working checkout.
+def "main interrupted" [] {
+  cd ~/work
+  'local work' | save test/notes
+  git -C test symbolic-ref HEAD refs/heads/unfinished
+  for missing in [false true] {
+    if $missing { rm test/.git/HEAD }
+    let result = yard setup | complete
+    assert not equal $result.exit_code 0
+    assert str contains $result.stderr 'No valid HEAD in /home/dev/work/test'
+    assert equal (open --raw test/notes) 'local work'
+  }
+  mv test unfinished
+  yard setup
+  assert equal (open --raw unfinished/notes) 'local work'
+  assert ('test/flake.nix' | path exists)
+  assert-tools
 }
 
 # Startup and Yard's own commands use the image even when other programs

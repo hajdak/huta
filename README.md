@@ -309,6 +309,11 @@ extra-trusted-public-keys = niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc
    conflicts and stops the checkout. Project setup continues. Move the
    listed files aside and rerun `yard setup`.
 
+   If `yard setup` reports no valid `HEAD` after an interrupted clone, it
+   leaves the project directory untouched. Repair the checkout, or move
+   `~/work/<project>` aside and rerun `yard setup` to clone a fresh copy.
+   Keep the old directory until you've recovered any local work.
+
 4. If a repository has a flake but no `flake.lock` yet, `yard setup` clones
    it and reports that it couldn't install its tools. Create the missing
    lock file and install the tools:
