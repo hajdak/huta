@@ -1,12 +1,12 @@
-#!/yard/packages/image/bin/nu
+#!/huta/packages/image/bin/nu
 # Nu from the image package, by its path, not through /usr/bin/env: provision
 # runs before that exists.
 
 use std-rfc/str
-use ./yard-paths.nu *
+use ./huta-paths.nu *
 
-# Build-time part of yard: provisioning the image. Kept apart from what the
-# container runs, yard-start and yard, so changing those doesn't invalidate the
+# Build-time part of huta: provisioning the image. Kept apart from what the
+# container runs, huta-start and huta, so changing those doesn't invalidate the
 # image layers that run this.
 
 def main [] {
@@ -15,9 +15,9 @@ def main [] {
 
 # Provision the image: the base layout, dev, /etc/nix/nix.conf.
 #
-# Runs as root, on an empty image with only /nix and /yard, with Nu from the
-# image package. The base layout links into /yard/packages/image. Nothing about
-# a project: that's named when the container starts (see yard-start).
+# Runs as root, on an empty image with only /nix and /huta, with Nu from the
+# image package. The base layout links into /huta/packages/image. Nothing about
+# a project: that's named when the container starts (see huta-start).
 def "main provision" [] {
   # root, dev and their groups, first, so what follows can name them, and
   # where to look them up. dev's shell is Nu from the image package. `*`
@@ -40,9 +40,9 @@ def "main provision" [] {
   hosts: files dns
   ' | str dedent | save --force /etc/nsswitch.conf
 
-  # The build copies /nix and /yard/nix into / owned by dev, which gives /
-  # and /yard to dev too.
-  chown root:root '/' $yard_dir
+  # The build copies /nix and /huta/nix into / owned by dev, which gives /
+  # and /huta to dev too.
+  chown root:root '/' $huta_dir
   install -d -m 1777 /tmp /var/tmp
   install -d -m 700 /root
   install -d /bin /usr/bin /usr/lib /usr/share /etc/nix /etc/ssl/certs
@@ -71,17 +71,17 @@ def "main provision" [] {
   | ignore
 
   # What the OS is, for programs that ask: not NixOS nor like any distribution,
-  # whose tools a yard doesn't have. VERSION_ID is the image's version
-  # (YARD_VERSION, from the release workflow), or dev for a local build.
+  # whose tools a huta doesn't have. VERSION_ID is the image's version
+  # (HUTA_VERSION, from the release workflow), or dev for a local build.
   # BUILD_ID is the image's hash, its package's, which differs between
   # architectures.
   $'
-  NAME=Yard
-  ID=yard
-  PRETTY_NAME="Yard ($env.YARD_VERSION)"
-  HOME_URL="https://github.com/hajdak/yard"
-  VERSION="($env.YARD_VERSION)"
-  VERSION_ID=($env.YARD_VERSION)
+  NAME=Huta
+  ID=huta
+  PRETTY_NAME="Huta ($env.HUTA_VERSION)"
+  HOME_URL="https://github.com/hajdak/huta"
+  VERSION="($env.HUTA_VERSION)"
+  VERSION_ID=($env.HUTA_VERSION)
   BUILD_ID=(image-hash)
   ' | str dedent | save --force /etc/os-release
   ln -sfn /etc/os-release /usr/lib/os-release
@@ -95,12 +95,12 @@ def "main provision" [] {
   # following dev's links.
   install -d -o root -g dev -m 1775 $packages_dir
 
-  # The container's environment, for what doesn't inherit it: `yard-start
+  # The container's environment, for what doesn't inherit it: `huta-start
   # entrypoint` writes it at every start, as dev, so it's dev's.
   install -o dev -g dev -m 644 /dev/null /etc/environment
   # sshd's configuration includes the container's environment and belongs
   # to this container, outside the home volume.
-  install -d -o dev -g dev -m 700 /run/yard
+  install -d -o dev -g dev -m 700 /run/huta
 
   # Single-quoted: no apostrophes in its comments.
   '
@@ -112,7 +112,7 @@ def "main provision" [] {
   # home, and the entrypoint would copy the image package there at every start.
   store = local
   # Per-user state of Nix, such as the default profile nix-collect-garbage
-  # makes (unused by yard), under ~/.local/state instead of in ~/.nix-profile
+  # makes (unused by huta), under ~/.local/state instead of in ~/.nix-profile
   # and ~/.nix-defexpr.
   use-xdg-base-directories = true
   # Other caches, such as the one for coding agents, are set in

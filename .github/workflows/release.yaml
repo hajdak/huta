@@ -1,5 +1,5 @@
-# Releases the yard image: a version tag pushed to GitHub, such as v1.2.3,
-# tests it, builds it for both architectures and pushes it to ghcr.io/<owner>/yard as
+# Releases the huta image: a version tag pushed to GitHub, such as v1.2.3,
+# tests it, builds it for both architectures and pushes it to ghcr.io/<owner>/huta as
 # 1.2.3, 1.2, 1 and latest (see docs/develop.md). A pre-release, such as
 # v1.3.0-rc.1, only as itself. Then makes a GitHub release, with the version's
 # section of CHANGELOG.md.
@@ -101,10 +101,10 @@ jobs:
           platforms: ${{ matrix.platform }}
           labels: ${{ steps.meta.outputs.labels }}
           # The version in /etc/os-release (VERSION_ID).
-          build-args: YARD_VERSION=${{ steps.meta.outputs.version }}
+          build-args: HUTA_VERSION=${{ steps.meta.outputs.version }}
           outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=yard-${{ matrix.arch }}
-          cache-to: type=gha,scope=yard-${{ matrix.arch }},mode=max
+          cache-from: type=gha,scope=huta-${{ matrix.arch }}
+          cache-to: type=gha,scope=huta-${{ matrix.arch }},mode=max
 
       - name: Save digest
         run: |

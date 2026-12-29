@@ -1,7 +1,7 @@
 {
   description = "The user's tools in test containers";
 
-  # The same as Yard's: `build` adds its flake.lock.
+  # The same as Huta's: `build` adds its flake.lock.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
@@ -17,8 +17,8 @@
     {
       packages = forAllSystems (pkgs: {
         # Small, as every test container downloads it.
-        yard-user = pkgs.buildEnv {
-          name = "yard-user";
+        huta-user = pkgs.buildEnv {
+          name = "huta-user";
           paths = with pkgs; [ hello ];
         };
       });

@@ -1,4 +1,4 @@
-# Yard
+# Huta
 
 - Follow [README.md](README.md) and
   [docs/architecture.md](docs/architecture.md), use their terms, and update
@@ -13,6 +13,6 @@
 
 ## Testing
 
-Never test on the shared `/nix`, above all not `yard clean`: `./build test`
+Never test on the shared `/nix`, above all not `huta clean`: `./build test`
 tests the image in a container of its own. Add checks for what you change to
 `test/test`. To try something by hand: `./build run [command]`.

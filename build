@@ -1,9 +1,9 @@
 #!/usr/bin/env nu
-# Builds the yard image, and tests and runs it with a disposable /nix.
-# Podman is the host's in a yard, and the runner's in CI.
+# Builds the huta image, and tests and runs it with a disposable /nix.
+# Podman is the host's in a huta, and the runner's in CI.
 
 const root = path self .
-const test_image = 'yard:test'
+const test_image = 'huta:test'
 
 def main [] {
   help main
@@ -11,12 +11,12 @@ def main [] {
 
 # Build the image.
 def "main image" [
-  --tag: string = 'yard' # Its name: localhost/yard:latest by default
+  --tag: string = 'huta' # Its name: localhost/huta:latest by default
 ] {
   podman build --tag $tag $root
 }
 
-# Build the image as yard:test, and run the checks of test/test in it.
+# Build the image as huta:test, and run the checks of test/test in it.
 def "main test" [] {
   main image --tag $test_image
   # Single-line values the SSH check compares with the container's originals.
@@ -51,12 +51,12 @@ def "main test" [] {
   if not $passed { exit 1 }
 }
 
-# A second yard with its own home cleans the first one's anonymous volume.
+# A second huta with its own home cleans the first one's anonymous volume.
 def test-shared-store [container: string]: nothing -> bool {
   let peer = (
     podman run --rm --volumes-from $container
-      --env YARD_PROJECT_NAME=peer --env YARD_PROJECT_REPO=/tmp/test/project
-      $test_image yard clean
+      --env HUTA_PROJECT_NAME=peer --env HUTA_PROJECT_REPO=/tmp/test/project
+      $test_image huta clean
     | complete
   )
   let check = podman exec $container /tmp/test/test shared-store | complete
@@ -68,10 +68,10 @@ def test-shared-store [container: string]: nothing -> bool {
   true
 }
 
-# Build the image as yard:test, and run a command in it: by default a shell.
+# Build the image as huta:test, and run a command in it: by default a shell.
 #
 # Put -- before a command with flags, as in `./build run -- git --version`.
-# `yard setup` in it clones and installs the project and dotfiles in test/.
+# `huta setup` in it clones and installs the project and dotfiles in test/.
 def "main run" [...command: oneof<string, bool, nothing>] {
   main image --tag $test_image
   let command = if ($command | is-empty) {
@@ -95,24 +95,24 @@ def "main run" [...command: oneof<string, bool, nothing>] {
 def create-container [options: list<string>, ...command: string]: nothing -> string {
   (
     podman create ...$options
-      --env YARD_PROJECT_NAME=test
-      --env YARD_PROJECT_REPO=/tmp/test/project
-      --env YARD_DOTFILES_REPO=/tmp/test/dotfiles
+      --env HUTA_PROJECT_NAME=test
+      --env HUTA_PROJECT_REPO=/tmp/test/project
+      --env HUTA_DOTFILES_REPO=/tmp/test/dotfiles
       $test_image ...$command
   )
 }
 
-# The host's Podman can't mount a yard's files. Copy both repositories
-# into the container for `yard setup` to clone.
+# The host's Podman can't mount a huta's files. Copy both repositories
+# into the container for `huta setup` to clone.
 def copy-repos [container: string, --shadow-sshd] {
   let repos = mktemp --directory --tmpdir
   try {
     create-repo project $repos
-    create-repo dotfiles $repos --flake-dir '.config/yard'
+    create-repo dotfiles $repos --flake-dir '.config/huta'
     podman cp $'($repos)/.' $'($container):/tmp/test'
     if $shadow_sshd {
       mkdir ($repos | path join .local/bin)
-      ln -s /yard/packages/image/bin/false ($repos | path join .local/bin/sshd)
+      ln -s /huta/packages/image/bin/false ($repos | path join .local/bin/sshd)
       podman cp ($repos | path join .local) $'($container):/home/dev/'
     }
   } finally {
@@ -120,7 +120,7 @@ def copy-repos [container: string, --shadow-sshd] {
   }
 }
 
-# Make a Git repository of a directory in test/. Its flake gets Yard's
+# Make a Git repository of a directory in test/. Its flake gets Huta's
 # flake.lock, as its only input is the same: no other lock file to update.
 def create-repo [name: string, repos: string, --flake-dir: string = '.'] {
   let repo = $repos | path join $name

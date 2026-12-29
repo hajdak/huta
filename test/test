@@ -1,16 +1,16 @@
 #!/usr/bin/env nu
 # Checks an image from inside a disposable container made by `./build test`.
 # It deletes from /nix and writes to the home directory: never run it in a
-# yard you use.
+# huta you use.
 
 use std/assert
 
 const self = path self
-const roots = '/nix/var/nix/profiles/yard'
+const roots = '/nix/var/nix/profiles/huta'
 const arguments = ['true' 'false' 'null' '001' '--flag' '--help' '--' '-v' 'two words' '*.nix' '~' '...' '']
 
 # Before any check, also one run by itself: only `build` sets this repository.
-if $env.YARD_PROJECT_REPO? != '/tmp/test/project' {
+if $env.HUTA_PROJECT_REPO? != '/tmp/test/project' {
   error make --unspanned {msg: 'Not in a test container: use `./build test`.'}
 }
 
@@ -36,19 +36,19 @@ def main [] {
 
 # Before setup, development startup prints one hint and starts SSH. CI fails.
 def "main start" [] {
-  let install = 'source /yard/bin/yard-start; install-profiles'
+  let install = 'source /huta/bin/huta-start; install-profiles'
   let result = nu -c $install | complete
   assert equal $result.exit_code 0
-  assert equal ($result.stderr | lines) ['Run `yard setup` to clone the project and install its tools.']
+  assert equal ($result.stderr | lines) ['Run `huta setup` to clone the project and install its tools.']
   let ci = with-env {CI: 'true'} { nu -c $install | complete }
   assert not equal $ci.exit_code 0
   assert str contains $ci.stderr 'No flake.nix in /home/dev/work/test'
   # Update skips both absent flakes, in project then user order.
-  let update = yard update | complete
+  let update = huta update | complete
   assert equal $update.exit_code 0
   assert equal ($update.stderr | lines) [
-    'No flake.nix in /home/dev/work/test, so no project profile: run `yard setup`.'
-    'No flake.nix in /home/dev/.config/yard, so no user profile: run `yard setup`.'
+    'No flake.nix in /home/dev/work/test, so no project profile: run `huta setup`.'
+    'No flake.nix in /home/dev/.config/huta, so no user profile: run `huta setup`.'
   ]
   # The image's server must start even with a failing sshd earlier on PATH.
   assert equal (which sshd | get 0.path) '/home/dev/.local/bin/sshd'
@@ -62,11 +62,11 @@ def "main start" [] {
 # The scripts parse.
 def "main syntax" [] {
   [
-    ...(glob /yard/bin/yard*)
-    /usr/share/nushell/vendor/autoload/yard-shell.nu
+    ...(glob /huta/bin/huta*)
+    /usr/share/nushell/vendor/autoload/huta-shell.nu
   ]
   | each {|script| assert (nu-check --debug $script) $script }
-  bash -n /yard/direnv/direnvrc
+  bash -n /huta/direnv/direnvrc
 }
 
 # Run the workflow's actual tag check without building or publishing a release.
@@ -119,14 +119,14 @@ def "main build-run" [] {
     let result = nu build run ...$case.args | complete
     assert equal $result.exit_code 37
     let created = open --raw created | split row (char nul) | drop 1
-    assert equal ($created | skip until $it == 'yard:test' | skip 1) $case.expected
+    assert equal ($created | skip until $it == 'huta:test' | skip 1) $case.expected
   }
 }
 
 def --env mock-podman [script: string] {
   cd (mktemp --directory)
   cp /tmp/test/build .
-  mkdir test/project test/dotfiles/.config/yard tmp
+  mkdir test/project test/dotfiles/.config/huta tmp
   touch flake.lock
   $env.TMPDIR = $env.PWD | path join tmp
   $env.PATH = [$env.PWD] | append $env.PATH
@@ -136,33 +136,33 @@ def --env mock-podman [script: string] {
 
 # Validate names before using them to construct paths.
 def "main project-name" [] {
-  let check = 'source /yard/bin/yard-start; check-environment'
+  let check = 'source /huta/bin/huta-start; check-environment'
   for name in ['a' '3d_tools-2'] {
-    with-env {YARD_PROJECT_NAME: $name} { nu -c $check }
+    with-env {HUTA_PROJECT_NAME: $name} { nu -c $check }
   }
   for name in ['' '.' '..' '../other' '/tmp' 'a/b' '-test' '_test' 'Test' 'a b'] {
-    let result = with-env {YARD_PROJECT_NAME: $name} { nu -c $check | complete }
+    let result = with-env {HUTA_PROJECT_NAME: $name} { nu -c $check | complete }
     assert not equal $result.exit_code 0
-    assert str contains $result.stderr 'YARD_PROJECT_NAME'
+    assert str contains $result.stderr 'HUTA_PROJECT_NAME'
   }
 }
 
 # The start marks the project as used, and keeps marking it. It adds the
-# image's root, in place of another version's, and yard status reads it.
+# image's root, in place of another version's, and huta status reads it.
 def "main mark" [] {
   let dir = $roots | path join 'test'
   assert ((ls --directory $dir | get 0.modified) > (date now) - 5min)
 
   let version = open --raw /etc/os-release | from dotenv | get VERSION_ID
-  let target = link-target /yard/packages/image
+  let target = link-target /huta/packages/image
   let image_dir = $dir | path join 'image'
   let root = {name: ($image_dir | path join $version), target: $target}
   assert equal (ls --long $image_dir | select name target) [$root]
   ln -s $target ($image_dir | path join '0.0.1')
-  nu -c 'source /yard/bin/yard-start; add-image-root'
+  nu -c 'source /huta/bin/huta-start; add-image-root'
   assert equal (ls --long $image_dir | select name target) [$root]
 
-  let project = yard-call 'status projects' | where project == 'test' | first
+  let project = huta-call 'status projects' | where project == 'test' | first
   assert equal $project.version $version
   assert equal $project.hash ($target | path basename | str substring 0..31)
 
@@ -171,59 +171,59 @@ def "main mark" [] {
   assert ($processes | any {|command| $command =~ 'sh -c while sleep 1m' })
 }
 
-# yard setup clones the project and the dotfiles, and installs both profiles: the
+# huta setup clones the project and the dotfiles, and installs both profiles: the
 # project even if the dotfiles fail, which the next run finishes. Then it has
 # nothing to do.
 def "main setup" [] {
-  let first = with-env {YARD_DOTFILES_REPO: '/tmp/none'} { yard setup | complete }
+  let first = with-env {HUTA_DOTFILES_REPO: '/tmp/none'} { huta setup | complete }
   print $first
   assert not equal $first.exit_code 0
   assert str contains $first.stderr 'Failed to set up user:'
-  assert ('/yard/packages/project/bin/lua' | path exists)
+  assert ('/huta/packages/project/bin/lua' | path exists)
 
   # With only the project cloned, both modes report and skip the user profile.
   for ci in ['false' 'true'] {
-    let result = with-env {CI: $ci} { yard install | complete }
+    let result = with-env {CI: $ci} { huta install | complete }
     print $result
     assert equal $result.exit_code 0
-    assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
+    assert str contains $result.stderr 'No flake.nix in /home/dev/.config/huta'
   }
 
   # An existing file blocks checkout even if Git ignores it. After moving
   # it aside, the same repository can finish setup.
-  mkdir ~/.config/yard
-  'personal settings' | save ~/.config/yard/flake.nix
+  mkdir ~/.config/huta
+  'personal settings' | save ~/.config/huta/flake.nix
   for ignored in [false true] {
-    if $ignored { '/.config/yard/flake.nix' | save --append ~/.git/info/exclude }
-    let conflict = yard setup | complete
+    if $ignored { '/.config/huta/flake.nix' | save --append ~/.git/info/exclude }
+    let conflict = huta setup | complete
     print $conflict
     assert not equal $conflict.exit_code 0
-    assert str contains $conflict.stderr '.config/yard/flake.nix'
-    assert equal (open --raw ~/.config/yard/flake.nix) 'personal settings'
-    assert ('/yard/packages/project/bin/lua' | path exists)
+    assert str contains $conflict.stderr '.config/huta/flake.nix'
+    assert equal (open --raw ~/.config/huta/flake.nix) 'personal settings'
+    assert ('/huta/packages/project/bin/lua' | path exists)
   }
-  mv ~/.config/yard/flake.nix ~/.config/yard/flake.nix.backup
-  yard setup
-  assert equal (open --raw ~/.config/yard/flake.nix.backup) 'personal settings'
+  mv ~/.config/huta/flake.nix ~/.config/huta/flake.nix.backup
+  huta setup
+  assert equal (open --raw ~/.config/huta/flake.nix.backup) 'personal settings'
   assert ('~/work/test/flake.nix' | path expand | path exists)
-  assert ('~/.config/yard/flake.nix' | path expand | path exists)
+  assert ('~/.config/huta/flake.nix' | path expand | path exists)
   assert-tools
 
   # Both checkouts exist, but neither profile finished installing.
   rm --recursive ($roots | path join test/project) ($roots | path join test/user)
   try {
-    rm ~/work/test/flake.lock ~/.config/yard/flake.lock
-    let retry = yard setup | complete
+    rm ~/work/test/flake.lock ~/.config/huta/flake.lock
+    let retry = huta setup | complete
     assert not equal $retry.exit_code 0
     assert str contains $retry.stderr 'Failed to set up user and project:'
   } finally {
     git -C ~/work/test restore flake.lock
-    git -C ~ restore .config/yard/flake.lock
+    git -C ~ restore .config/huta/flake.lock
   }
-  yard setup
+  huta setup
   assert-tools
 
-  let second = yard setup | complete
+  let second = huta setup | complete
   print $second
   assert equal $second.exit_code 0
   assert str contains $second.stdout 'The dotfiles are already in'
@@ -233,21 +233,21 @@ def "main setup" [] {
 
 # A missing or broken profile mustn't hide the other one's generation.
 def "main profiles" [] {
-  $env.YARD_PROJECT_NAME = 'profiles'
+  $env.HUTA_PROJECT_NAME = 'profiles'
   let dir = $roots | path join 'profiles'
   mkdir ($dir | path join user)
   try {
     ln -s ($roots | path join 'test/project') ($dir | path join project)
-    let installed = yard-call 'status profiles' | get 0
+    let installed = huta-call 'status profiles' | get 0
     assert ($installed.generation > 0)
-    assert equal (yard-call 'status profiles' | get 1.'store path') 'not installed'
+    assert equal (huta-call 'status profiles' | get 1.'store path') 'not installed'
     let user = $dir | path join user user
     ln -s user-1-link $user
     let broken = {profile: user, generation: null, installed: null, 'store path': broken}
-    assert equal (yard-call 'status profiles') [$installed $broken]
+    assert equal (huta-call 'status profiles') [$installed $broken]
     ln -s /nix/store/missing ($dir | path join user user-1-link)
-    assert equal (yard-call 'status profiles') [$installed $broken]
-    assert str contains (yard status) 'broken'
+    assert equal (huta-call 'status profiles') [$installed $broken]
+    assert str contains (huta status) 'broken'
   } finally {
     rm --recursive $dir
   }
@@ -257,19 +257,19 @@ def "main profiles" [] {
 # in the parent directory mustn't make either look like a working checkout.
 def "main interrupted" [] {
   cd ~/work
-  $env.YARD_PROJECT_NAME = 'interrupted'
+  $env.HUTA_PROJECT_NAME = 'interrupted'
   git init --quiet interrupted
   try {
     'local work' | save interrupted/notes
     for missing in [false true] {
       if $missing { rm interrupted/.git/HEAD }
-      let result = yard setup | complete
+      let result = huta setup | complete
       assert not equal $result.exit_code 0
       assert str contains $result.stderr 'No valid HEAD in /home/dev/work/interrupted'
       assert equal (open --raw interrupted/notes) 'local work'
     }
     mv interrupted unfinished
-    yard setup
+    huta setup
     assert equal (open --raw unfinished/notes) 'local work'
     assert ('interrupted/flake.nix' | path exists)
     assert ($roots | path join 'interrupted/project/project/bin/lua' | path exists)
@@ -278,35 +278,35 @@ def "main interrupted" [] {
   }
 }
 
-# Startup and Yard's own commands use the image even when other programs
+# Startup and Huta's own commands use the image even when other programs
 # have the same names. A user command still gets the original PATH.
 def "main shadowing" [] {
   let bin = mktemp --directory
-  for name in [nu yard yard-start] {
-    ln -s /yard/packages/image/bin/false ($bin | path join $name)
+  for name in [nu huta huta-start] {
+    ln -s /huta/packages/image/bin/false ($bin | path join $name)
   }
   with-env {PATH: ([$bin] | append $env.PATH)} {
-    let result = ^/yard/bin/yard-start entrypoint yard status yard | complete
+    let result = ^/huta/bin/huta-start entrypoint huta status container | complete
     print $result
     assert equal $result.exit_code 0
-    assert str contains $result.stdout 'Installing /home/dev/work/test#yard-project'
+    assert str contains $result.stdout 'Installing /home/dev/work/test#huta-project'
     assert str contains $result.stdout 'nixpkgs'
-    assert equal (^/yard/bin/yard-start entrypoint -- yard-start --help | complete | get exit_code) 0
-    assert equal (^/yard/bin/yard-start entrypoint which nu | lines | last) ($bin | path join nu)
+    assert equal (^/huta/bin/huta-start entrypoint -- huta-start --help | complete | get exit_code) 0
+    assert equal (^/huta/bin/huta-start entrypoint which nu | lines | last) ($bin | path join nu)
   }
 }
 
 # The container's command runs in the project's directory, with its environment.
 def "main entrypoint" [] {
   'personal settings' | save ~/.ssh/sshd_config
-  assert equal (yard-start entrypoint pwd | lines | last) ('~/work/test' | path expand)
+  assert equal (huta-start entrypoint pwd | lines | last) ('~/work/test' | path expand)
   assert equal (open --raw ~/.ssh/sshd_config) 'personal settings'
-  assert str contains (open --raw /run/yard/sshd_config) 'Port 2222'
-  assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
-  let output = yard-start entrypoint -- printf '<%s>\n' ...$arguments
+  assert str contains (open --raw /run/huta/sshd_config) 'Port 2222'
+  assert equal (huta-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
+  let output = huta-start entrypoint -- printf '<%s>\n' ...$arguments
   assert equal ($output | lines | last ($arguments | length)) ($arguments | each {|arg| $'<($arg)>' })
-  assert equal (yard-start entrypoint 'true' | complete | get exit_code) 0
-  assert equal (yard-start entrypoint 'false' | complete | get exit_code) 1
+  assert equal (huta-start entrypoint 'true' | complete | get exit_code) 0
+  assert equal (huta-start entrypoint 'false' | complete | get exit_code) 1
 }
 
 # CI needs a working project profile. A workspace environment is optional,
@@ -317,25 +317,25 @@ def "main ci" [] {
   try {
     # Lua comes from the project profile even without the dev shell.
     rm .envrc
-    let output = yard-start entrypoint -- lua -e 'print(os.getenv("IN_NIX_SHELL") or "unset")'
+    let output = huta-start entrypoint -- lua -e 'print(os.getenv("IN_NIX_SHELL") or "unset")'
     assert equal ($output | lines | last) 'unset'
 
-    'export YARD_TEST=custom' | save .envrc
-    assert equal (yard-start entrypoint printenv YARD_TEST | lines | last) 'custom'
+    'export HUTA_TEST=custom' | save .envrc
+    assert equal (huta-start entrypoint printenv HUTA_TEST | lines | last) 'custom'
   } finally {
     git restore .envrc
   }
-  assert equal (yard-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
+  assert equal (huta-start entrypoint printenv IN_NIX_SHELL | lines | last) 'impure'
   try {
     for file in [flake.nix flake.lock] {
       rm $file
       assert-ci-fails $'No ($file) in'
       # Development startup still installs user when project fails.
       rm --recursive ($roots | path join 'test/user')
-      let dev = with-env {CI: 'false'} { yard-start entrypoint yard status yard | complete }
+      let dev = with-env {CI: 'false'} { huta-start entrypoint huta status container | complete }
       assert equal $dev.exit_code 0
       assert str contains $dev.stderr $'No ($file) in'
-      assert str contains $dev.stderr 'Starting anyway. Run `yard install` to retry failed installations.'
+      assert str contains $dev.stderr 'Starting anyway. Run `huta install` to retry failed installations.'
       assert-tools
       assert not ($file | path exists)
       git restore $file
@@ -349,7 +349,7 @@ def "main ci" [] {
     assert str contains $workspace.stderr '--no-update-lock-file'
     git diff --exit-code -- flake.lock
 
-    # Keep yard-project valid and break only the dev shell.
+    # Keep huta-project valid and break only the dev shell.
     let broken = $flake | str replace 'pkgs.mkShellNoCC' 'throw "broken dev shell"'
     $broken | save --force flake.nix
     # The interactive prompt must show Nix's error too.
@@ -365,7 +365,7 @@ def "main ci" [] {
 }
 
 def assert-ci-fails [message: string] {
-  let result = yard-start entrypoint touch ran | complete
+  let result = huta-start entrypoint touch ran | complete
   print $result
   assert not equal $result.exit_code 0
   assert not ('ran' | path exists)
@@ -375,7 +375,7 @@ def assert-ci-fails [message: string] {
 # Keep the user's files and symlinks, including a link awaiting its key.
 def "main ssh-keys" [] {
   cd ~/.ssh
-  let link = 'source /yard/bin/yard-start; link-ssh-keys'
+  let link = 'source /huta/bin/huta-start; link-ssh-keys'
   rm authorized_keys id_ed25519
   try {
     'personal keys' | save authorized_keys
@@ -405,12 +405,12 @@ def "main ssh" [] {
   assert str contains $denied.stderr 'Permission denied (publickey)'
   chmod go-w ~/share ~/share/ssh ~/share/ssh/id_ed25519.pub
   let names = [
-    YARD_PROJECT_NAME TEST_QUOTES TEST_SPACES TEST_EQUALS TEST_APOSTROPHE
+    HUTA_PROJECT_NAME TEST_QUOTES TEST_SPACES TEST_EQUALS TEST_APOSTROPHE
     TEST_DOLLAR TEST_HASH TEST_UNICODE TEST_EMPTY
   ]
   let output = (
     ssh ...$options
-      $'yard status; lua -v; hello; $env | select ($names | str join " ") | to json --raw'
+      $'huta status; lua -v; hello; $env | select ($names | str join " ") | to json --raw'
   )
   print $output
   assert str contains $output 'Projects in /nix:'
@@ -419,25 +419,25 @@ def "main ssh" [] {
   assert equal ($output | lines | last | from json) ($env | select ...$names)
 }
 
-# Interactive sessions complete yard's commands and flags. --execute, as
+# Interactive sessions complete huta's commands and flags. --execute, as
 # --commands doesn't load vendor autoload files; the last line, as the welcome
 # comes first.
 def "main completions" [] {
   let output = nu --execute r#'
-    ['yard cl' 'yard list ' 'yard status ' 'yard clean --'] | each { commandline complete | sort } | to nuon | print
+    ['huta cl' 'huta list ' 'huta status ' 'huta clean --'] | each { commandline complete | sort } | to nuon | print
     exit
   '#
   print $output
   assert equal ($output | lines | last | from nuon) [
-    ['yard clean']
-    ['yard list image' 'yard list project' 'yard list user' 'yard list workspaces']
-    ['yard status profiles' 'yard status projects' 'yard status workspaces' 'yard status yard']
+    ['huta clean']
+    ['huta list image' 'huta list project' 'huta list user' 'huta list workspaces']
+    ['huta status container' 'huta status profiles' 'huta status projects' 'huta status workspaces']
     [--days --dry-run --help --old-generations]
   ]
 }
 
-# yard works in a session whose config replaces what it uses. Also where rm
-# moves to the trash, which yard clean must not.
+# huta works in a session whose config replaces what it uses. Also where rm
+# moves to the trash, which huta clean must not.
 def "main overrides" [] {
   let config = mktemp --suffix .nu
   mkdir ($roots | path join 'trashed/user')
@@ -453,14 +453,14 @@ def "main overrides" [] {
   alias nix = echo
   ' | save --force $config
   let output = nu --config $config --execute r#'
-    let hash = yard status yard | get hash
-    yard clean out> /dev/null
-    {hash: $hash, projects: (yard status projects | get project)} | to nuon | print
+    let hash = huta status container | get hash
+    huta clean out> /dev/null
+    {hash: $hash, projects: (huta status projects | get project)} | to nuon | print
     exit
   '#
   print $output
   assert equal ($output | lines | last | from nuon) {
-    hash: (link-target /yard/packages/image | path basename | str substring 0..31)
+    hash: (link-target /huta/packages/image | path basename | str substring 0..31)
     projects: [test]
   }
   assert not ('~/.local/share/Trash/files/trashed' | path expand | path exists)
@@ -471,33 +471,33 @@ def "main overrides" [] {
 def "main welcome" [] {
   let output = nu --execute exit
   print $output
-  let welcome = $'(char --unicode f06a9)Yard: Welcome to project test. For help: yard --help'
+  let welcome = $'(char --unicode f06a9)Huta: Welcome to project test. For help: huta --help'
   assert ($welcome in ($output | ansi strip | lines))
   for name in [config.nu env.nu] {
     assert not ($nu.default-config-dir | path join $name | path exists) $name
   }
 }
 
-# yard list names the packages of the image and of both profiles.
+# huta list names the packages of the image and of both profiles.
 def "main list" [] {
   for it in [[from package]; [image nushell] [project lua] [user hello]] {
-    assert ($it.package in (yard-call $'list ($it.from)' | get name)) $it.from
+    assert ($it.package in (huta-call $'list ($it.from)' | get name)) $it.from
   }
 
-  let ghostty = yard-call 'list image' | where name == 'ghostty' | first
+  let ghostty = huta-call 'list image' | where name == 'ghostty' | first
   assert equal $ghostty.outputs 'terminfo'
 
   # In an interactive session it's a table; from the script, text.
   let output = nu --execute r#'
-    yard list | where profile == user and name == hello | select profile name | to nuon | print
+    huta list | where profile == user and name == hello | select profile name | to nuon | print
     exit
   '#
   print $output
   assert equal ($output | lines | last | from nuon) [{profile: user, name: hello}]
-  assert str contains (^yard list user) 'hello'
+  assert str contains (^huta list user) 'hello'
 }
 
-# direnv loads the project's dev shell, and yard list workspaces shows it. From
+# direnv loads the project's dev shell, and huta list workspaces shows it. From
 # anywhere, and outside ~/work only what direnv allow trusts.
 def "main workspace" [] {
   cd ~/work/test
@@ -505,7 +505,7 @@ def "main workspace" [] {
   assert equal $environment.IN_NIX_SHELL 'impure'
   assert ($environment.PATH | split row ':' | any {|dir| $dir =~ '^/nix/store/.*-lua-' })
 
-  let packages = yard-call 'list workspaces'
+  let packages = huta-call 'list workspaces'
   print $packages
   assert equal ($packages | select directory name) [{directory: $env.PWD, name: 'lua'}]
 
@@ -517,11 +517,11 @@ def "main workspace" [] {
     'pkgs: [ pkgs.hello ]' | save tools.nix
     git add tools.nix
     direnv exec . true
-    assert equal (yard-call 'list workspaces' | get name) [hello]
+    assert equal (huta-call 'list workspaces' | get name) [hello]
     sleep 1sec
     'pkgs: [ pkgs.lua ]' | save --force tools.nix
     direnv exec . true
-    assert equal (yard-call 'list workspaces' | get name) [lua]
+    assert equal (huta-call 'list workspaces' | get name) [lua]
   } finally {
     git restore .envrc flake.nix
     git rm --force --quiet tools.nix
@@ -533,8 +533,8 @@ def "main workspace" [] {
     git worktree add --quiet --detach $dir
     try {
       direnv exec $dir true
-      assert ($dir in (yard-call 'status workspaces' | get directory))
-      assert ($dir in (yard-call 'list workspaces' | get directory))
+      assert ($dir in (huta-call 'status workspaces' | get directory))
+      assert ($dir in (huta-call 'list workspaces' | get directory))
     } finally {
       git worktree remove $dir
     }
@@ -547,7 +547,7 @@ def "main workspace" [] {
     mkdir $dir
     'direnv_layout_dir >/dev/null' | save ($dir | path join .envrc)
     direnv exec $dir true
-    assert ($dir in (yard-call 'status workspaces' | get directory))
+    assert ($dir in (huta-call 'status workspaces' | get directory))
   }
   rm --recursive 'a%2Bb'
 
@@ -571,18 +571,18 @@ def "main reload" [] {
   mkdir ~/work/reload
   cd ~/work/reload
   'grep --quiet "direnv: loading" errors
-  export YARD_TEST=loaded
+  export HUTA_TEST=loaded
   PATH_add bin' | save .envrc
   let output = nu --execute r#'
     let hook = $env.config.hooks.pre_prompt | last
     let path = $env.PATH
     do --env $hook
-    print $env.YARD_TEST
+    print $env.HUTA_TEST
     print $env.PATH.0
     sleep 1sec
-    "export YARD_TEST=partial\nfalse\nexport YARD_TEST=unexpected" | save --force .envrc
+    "export HUTA_TEST=partial\nfalse\nexport HUTA_TEST=unexpected" | save --force .envrc
     do --env $hook
-    print ("YARD_TEST" not-in $env)
+    print ("HUTA_TEST" not-in $env)
     print ($env.PATH == $path)
     exit
   '# err> errors
@@ -592,19 +592,19 @@ def "main reload" [] {
   assert equal ($output | lines | last 4) [loaded /home/dev/work/reload/bin 'true' 'true']
 }
 
-# yard install installs user even if project fails, and reports it.
+# huta install installs user even if project fails, and reports it.
 def "main install" [] {
   try {
     rm --recursive ($roots | path join 'test/user')
     'not a flake' | save --force ~/work/test/flake.nix
-    let result = yard install | complete
+    let result = huta install | complete
     print $result
     assert not equal $result.exit_code 0
     assert str contains $result.stderr 'Failed to install project:'
     assert-tools
   } finally {
     git -C ~/work/test restore flake.nix
-    yard install
+    huta install
   }
   assert-tools
 }
@@ -612,63 +612,63 @@ def "main install" [] {
 # Adding a tool and reverting the flake changes only the project generation.
 def "main history" [] {
   cd ~/work/test
-  let before = yard-call 'status profiles'
+  let before = huta-call 'status profiles'
   try {
     let flake = open --raw flake.nix
     $flake | str replace '[ lua ]' '[ lua hello ]' | save --force flake.nix
-    yard install project
-    let after = yard-call 'status profiles'
+    huta install project
+    let after = huta-call 'status profiles'
     assert equal $after.0.generation ($before.0.generation + 1)
     assert not equal $after.0.'store path' $before.0.'store path'
     assert equal $after.1 $before.1
-    let project = yard history project
-    let user = yard history user
+    let project = huta history project
+    let user = huta history user
     assert str contains $project 'hello'
     assert equal ($user | lines) ['user:']
-    assert equal (yard history | lines) ([...($project | lines) ...($user | lines)])
+    assert equal (huta history | lines) ([...($project | lines) ...($user | lines)])
   } finally {
     git restore flake.nix
-    yard install project | ignore
+    huta install project | ignore
   }
-  let restored = yard-call 'status profiles'
+  let restored = huta-call 'status profiles'
   assert equal $restored.0.'store path' $before.0.'store path'
   assert equal $restored.0.generation ($before.0.generation + 2)
   assert equal $restored.1 $before.1
-  assert equal (yard history project | lines | where $it =~ 'hello:' | length) 2
+  assert equal (huta history project | lines | where $it =~ 'hello:' | length) 2
 }
 
 # Both profiles require locks in development too. Pin the input to the
-# revision already downloaded so yard update doesn't follow a moving branch.
+# revision already downloaded so huta update doesn't follow a moving branch.
 def "main locks" [] {
   # A combined install reports both failures before it exits.
   try {
-    rm ~/work/test/flake.lock ~/.config/yard/flake.lock
-    let result = yard install | complete
+    rm ~/work/test/flake.lock ~/.config/huta/flake.lock
+    let result = huta install | complete
     assert not equal $result.exit_code 0
     assert str contains $result.stderr 'Failed to install project and user:'
   } finally {
     git -C ~/work/test restore flake.lock
-    git -C ~ restore .config/yard/flake.lock
+    git -C ~ restore .config/huta/flake.lock
   }
 
-  let rev = open --raw /yard/flake.lock | from json | get nodes.nixpkgs.locked.rev
-  for it in [[name dir]; [project ~/work/test] [user ~/.config/yard]] {
+  let rev = open --raw /huta/flake.lock | from json | get nodes.nixpkgs.locked.rev
+  for it in [[name dir]; [project ~/work/test] [user ~/.config/huta]] {
     cd ($it.dir | path expand)
     try {
       rm flake.lock
-      let missing = yard install $it.name | complete
+      let missing = huta install $it.name | complete
       print $missing
       assert not equal $missing.exit_code 0
-      assert str contains $missing.stderr $'yard update ($it.name)'
+      assert str contains $missing.stderr $'huta update ($it.name)'
       assert not ('flake.lock' | path exists)
 
       let flake = open --raw flake.nix
       $flake | str replace 'nixos-unstable' $rev | save --force flake.nix
-      yard update $it.name
+      huta update $it.name
       let lock = open --raw flake.lock
-      yard install $it.name
+      huta install $it.name
       add-flake-input
-      let stale = yard install $it.name | complete
+      let stale = huta install $it.name | complete
       print $stale
       assert not equal $stale.exit_code 0
       assert str contains $stale.stderr '--no-update-lock-file'
@@ -684,39 +684,39 @@ def "main locks" [] {
 def add-flake-input [] {
   let flake = open --raw flake.nix
   $flake
-  | str replace 'outputs =' 'inputs.extra = { url = "path:/yard/direnv"; flake = false; }; outputs ='
+  | str replace 'outputs =' 'inputs.extra = { url = "path:/huta/direnv"; flake = false; }; outputs ='
   | save --force flake.nix
 }
 
-# yard update updates user even if project fails, and reports it. Without
+# huta update updates user even if project fails, and reports it. Without
 # dotfiles, there's no user to update.
 def "main update" [] {
   try {
     'not a flake' | save --force ~/work/test/flake.nix
-    '{ outputs = _: { }; }' | save --force ~/.config/yard/flake.nix
-    let result = yard update | complete
+    '{ outputs = _: { }; }' | save --force ~/.config/huta/flake.nix
+    let result = huta update | complete
     print $result
     assert not equal $result.exit_code 0
     assert str contains $result.stderr 'Failed to update project:'
-    assert str contains $result.stdout 'Run `yard install user`'
+    assert str contains $result.stdout 'Run `huta install user`'
 
-    rm ~/.config/yard/flake.nix
+    rm ~/.config/huta/flake.nix
     for command in [install update] {
-      let result = yard $command user | complete
+      let result = huta $command user | complete
       print $result
       assert equal $result.exit_code 0
-      assert str contains $result.stderr 'No flake.nix in /home/dev/.config/yard'
+      assert str contains $result.stderr 'No flake.nix in /home/dev/.config/huta'
       assert str contains $result.stderr 'The installed user profile remains active.'
       assert equal (^hello) 'Hello, world!'
     }
   } finally {
     git -C ~/work/test restore flake.nix flake.lock
-    git -C ~ restore .config/yard/flake.nix .config/yard/flake.lock
+    git -C ~ restore .config/huta/flake.nix .config/huta/flake.lock
   }
 }
 
-# The README's example flakes evaluate, with yard's nixpkgs. A local flake
-# stands in for llm-agents, which isn't in yard's flake.lock: Nix would ask
+# The README's example flakes evaluate, with huta's nixpkgs. A local flake
+# stands in for llm-agents, which isn't in huta's flake.lock: Nix would ask
 # GitHub for its latest commit.
 def "main readme" [] {
   let system = $'(uname | get machine)-linux'
@@ -725,12 +725,12 @@ def "main readme" [] {
   | save ($agents | path join 'flake.nix')
   for it in [
     [example outputs options];
-    [project [$'packages.($system).yard-project' $'devShells.($system).default'] []]
-    [user [$'packages.($system).yard-user'] [--override-input llm-agents $'path:($agents)']]
+    [project [$'packages.($system).huta-project' $'devShells.($system).default'] []]
+    [user [$'packages.($system).huta-user'] [--override-input llm-agents $'path:($agents)']]
   ] {
     let dir = mktemp --directory
     readme-example $it.example | save ($dir | path join 'flake.nix')
-    cp /yard/flake.lock $dir
+    cp /huta/flake.lock $dir
     for output in $it.outputs {
       let result = (
         nix eval --no-write-lock-file ...$it.options $'path:($dir)#($output).drvPath'
@@ -770,34 +770,34 @@ def "main readme-ci" [] {
   assert equal $devcontainer.updateRemoteUserUID false
   assert equal (readme-example .envrc) (open --raw /tmp/test/project/.envrc | str trim)
   let base = readme-example compose.yaml | from yaml
-  let yard = $base.services.yard
-  assert equal $yard.environment.YARD_PROJECT_NAME '${COMPOSE_PROJECT_NAME}'
-  assert ($yard.environment.YARD_PROJECT_REPO | is-not-empty)
-  assert ('yard:/home/dev' in $yard.volumes)
-  assert ('nix:/nix' in $yard.volumes)
-  assert ('${HOME}/share:/home/dev/share:rw' in $yard.volumes)
-  assert ('${HOME}/share/ssh:/home/dev/share/ssh:ro' in $yard.volumes)
+  let huta = $base.services.huta
+  assert equal $huta.environment.HUTA_PROJECT_NAME '${COMPOSE_PROJECT_NAME}'
+  assert ($huta.environment.HUTA_PROJECT_REPO | is-not-empty)
+  assert ('huta:/home/dev' in $huta.volumes)
+  assert ('nix:/nix' in $huta.volumes)
+  assert ('${HOME}/share:/home/dev/share:rw' in $huta.volumes)
+  assert ('${HOME}/share/ssh:/home/dev/share/ssh:ro' in $huta.volumes)
   assert $base.volumes.nix.external
 
   let override = readme-example compose.ci.yaml
   for tag in ['userns_mode: !reset' 'security_opt: !reset' 'volumes: !override' 'volumes: !reset'] {
     assert str contains $override $tag
   }
-  let ci = $override | from yaml --ignore-tags | get services.yard
+  let ci = $override | from yaml --ignore-tags | get services.huta
   assert equal $ci.environment.CI '${CI:-}'
   assert equal ($ci.volumes | length) 2
   assert ('.:/home/dev/work/${COMPOSE_PROJECT_NAME}' in $ci.volumes)
-  assert ($ci.volumes | any {|mount| $mount =~ '^\$\{YARD_NIX_DIR:\?[^}]+\}:/nix$' })
+  assert ($ci.volumes | any {|mount| $mount =~ '^\$\{HUTA_NIX_DIR:\?[^}]+\}:/nix$' })
 
   let job = readme-example ci.yaml | from yaml | get jobs.test
-  assert ($job.env.YARD_NIX_DIR | is-not-empty)
+  assert ($job.env.HUTA_NIX_DIR | is-not-empty)
   let cache = $job.steps | compact uses | where uses =~ '^actions/cache/'
-  assert equal ($cache | get with.path) ['${{ env.YARD_NIX_DIR }}' '${{ env.YARD_NIX_DIR }}']
-  let compose = 'docker compose -f compose.yaml -f compose.ci.yaml run --rm -T yard'
+  assert equal ($cache | get with.path) ['${{ env.HUTA_NIX_DIR }}' '${{ env.HUTA_NIX_DIR }}']
+  let compose = 'docker compose -f compose.yaml -f compose.ci.yaml run --rm -T huta'
   let scripts = $job.steps | get --optional run | compact
   for script in $scripts { bash -n -c $script }
   assert ($'($compose) cargo test' in $scripts)
-  assert str contains ($scripts | str join "\n") $'($compose) yard clean --old-generations'
+  assert str contains ($scripts | str join "\n") $'($compose) huta clean --old-generations'
 }
 
 # Preview deletion of the old project, three workspaces removed by the
@@ -806,7 +806,7 @@ def "main clean-dry-run" [] {
   cd $roots
   mkdir /tmp/outside old/user old/workspaces/other recent/user recent/workspaces/other
   ln -s user-1-link recent/user/user
-  let projects = yard-call 'status projects'
+  let projects = huta-call 'status projects'
   assert equal ($projects | where project == 'recent' | get 0.profiles) 'user'
   assert equal ($projects | where project == 'test' | get 0.profiles) 'project, user'
   touch /tmp/outside/.envrc
@@ -818,7 +818,7 @@ def "main clean-dry-run" [] {
   truncate --size 1100M /nix/cache/large
 
   let before = glob **/*
-  let output = yard clean --dry-run
+  let output = huta clean --dry-run
   print $output
   assert equal (glob **/*) $before
   assert ($unused | path exists)
@@ -827,11 +827,11 @@ def "main clean-dry-run" [] {
   assert ('/nix/cache/large' | path exists)
 }
 
-# yard clean deletes unused projects, this one's workspaces that are gone, and a
+# huta clean deletes unused projects, this one's workspaces that are gone, and a
 # large cache. It keeps the tools and the environment in use.
 def "main clean" [] {
-  yard clean --old-generations
-  assert equal (yard history project | lines) ['project:']
+  huta clean --old-generations
+  assert equal (huta history project | lines) ['project:']
   assert not ('/nix/cache/large' | path exists)
   cd $roots
   assert equal (ls | get name | sort) [recent test]
@@ -842,19 +842,19 @@ def "main clean" [] {
   assert-tools
   cd ~/work/test
   assert str contains (direnv exec . lua -v) 'Lua 5'
-  # Undo the artificial age before another yard cleans the same store.
+  # Undo the artificial age before another huta cleans the same store.
   touch ($roots | path join test)
   touch --date '40 days ago' ($roots | path join recent)
 }
 
-# The peer has no access to this home. Its cleanup must keep this yard's roots.
+# The peer has no access to this home. Its cleanup must keep this huta's roots.
 def "main shared-store" [] {
-  let projects = yard-call 'status projects' | sort-by project
+  let projects = huta-call 'status projects' | sort-by project
   assert equal ($projects | get project) [peer test]
-  assert equal ($projects | get 'this yard') [false true]
+  assert equal ($projects | get 'this huta') [false true]
   assert equal $projects.0.hash $projects.1.hash
   assert-tools
-  assert ('/home/dev/work/test' in (yard-call 'list workspaces' | get directory))
+  assert ('/home/dev/work/test' in (huta-call 'list workspaces' | get directory))
 }
 
 def link-target [link: string]: nothing -> string {
@@ -863,8 +863,8 @@ def link-target [link: string]: nothing -> string {
 
 # The tools of both profiles run.
 def assert-tools [] {
-  assert str contains (^/yard/packages/project/bin/lua -v) 'Lua 5'
-  assert equal (^/yard/packages/user/bin/hello) 'Hello, world!'
+  assert str contains (^/huta/packages/project/bin/lua -v) 'Lua 5'
+  assert equal (^/huta/packages/user/bin/hello) 'Hello, world!'
 }
 
 # The code block after its <!-- example: name --> in the README.
@@ -878,7 +878,7 @@ def readme-example [name: string]: nothing -> string {
   | str join "\n"
 }
 
-# What a function of yard returns, as data.
-def yard-call [call: string]: nothing -> any {
-  nu -c $'source /yard/bin/yard.nu; ($call) | to json' | from json
+# What a function of huta returns, as data.
+def huta-call [call: string]: nothing -> any {
+  nu -c $'source /huta/bin/huta.nu; ($call) | to json' | from json
 }

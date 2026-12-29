@@ -1,11 +1,11 @@
-# The yard commands: a module, which interactive Nu sessions load (see
-# yard-shell.nu), so they complete them and get tables from them, and which the
-# script yard runs for everything else.
+# The huta commands: a module, which interactive Nu sessions load (see
+# huta-shell.nu), so they complete them and get tables from them, and which the
+# script huta runs for everything else.
 
 use std-rfc/str
-use ./yard-paths.nu *
+use ./huta-paths.nu *
 
-# Nix's cache (NIX_CACHE_HOME), and the size from which `yard clean` deletes it.
+# Nix's cache (NIX_CACHE_HOME), and the size from which `huta clean` deletes it.
 const cache_dir = '/nix/cache'
 const max_cache_size = 1GB
 
@@ -28,18 +28,18 @@ def setup-dotfiles [] {
   ) == 0
   if $is_cloned {
     if not (profile-link user | path exists) { return (install user) }
-    print $'The dotfiles are already in ($home_dir). To install their tools again, run `yard install user`.'
+    print $'The dotfiles are already in ($home_dir). To install their tools again, run `huta install user`.'
     return
   }
-  if ($env.YARD_DOTFILES_REPO? | is-empty) {
-    print 'No YARD_DOTFILES_REPO, so no dotfiles to clone.'
+  if ($env.HUTA_DOTFILES_REPO? | is-empty) {
+    print 'No HUTA_DOTFILES_REPO, so no dotfiles to clone.'
     return
   }
-  print $'Cloning dotfiles from ($env.YARD_DOTFILES_REPO) into ($home_dir)'
+  print $'Cloning dotfiles from ($env.HUTA_DOTFILES_REPO) into ($home_dir)'
   %cd $home_dir
   ^git init --initial-branch main
   let set_remote = if 'origin' in (^git remote | lines) { 'set-url' } else { 'add' }
-  ^git remote $set_remote origin $env.YARD_DOTFILES_REPO
+  ^git remote $set_remote origin $env.HUTA_DOTFILES_REPO
   ^git fetch
   # The home volume can already contain files, even ones Git ignores.
   ^git checkout --track --no-overwrite-ignore origin/main
@@ -54,22 +54,22 @@ def setup-project [] {
     let head = ^git -C $dir --git-dir=.git rev-parse --verify --quiet 'HEAD^{commit}' | complete
     if $head.exit_code != 0 {
       error make --unspanned {
-        msg: $'No valid HEAD in ($dir). Repair the checkout or move it aside and rerun `yard setup`.'
+        msg: $'No valid HEAD in ($dir). Repair the checkout or move it aside and rerun `huta setup`.'
       }
     }
     if not (profile-link project | path exists) { return (install project) }
-    print $'The project is already in ($dir). To install its tools again, run `yard install project`.'
+    print $'The project is already in ($dir). To install its tools again, run `huta install project`.'
     return
   }
-  print $'Cloning project from ($env.YARD_PROJECT_REPO) into ($dir)'
-  ^git clone $env.YARD_PROJECT_REPO $dir
+  print $'Cloning project from ($env.HUTA_PROJECT_REPO) into ($dir)'
+  ^git clone $env.HUTA_PROJECT_REPO $dir
   install project
 }
 
 # Install the project's profiles: project and user.
 #
-# Sets the Nix profiles to the flakes' packages: project to yard-project of the
-# project's flake, user to yard-user of the dotfiles'. If one fails, the other is
+# Sets the Nix profiles to the flakes' packages: project to huta-project of the
+# project's flake, user to huta-user of the dotfiles'. If one fails, the other is
 # still installed.
 export def install [] {
   for-profiles install {
@@ -89,13 +89,13 @@ export def "install user" [] {
   if $dir != null { install-profile user $dir }
 }
 
-# Only yard update creates or changes a lock file.
+# Only huta update creates or changes a lock file.
 def install-profile [name: string, dir: string] {
   if not ($dir | path join 'flake.lock' | path exists) {
-    error make --unspanned {msg: $'No flake.lock in ($dir). Run `yard update ($name)` to create it.'}
+    error make --unspanned {msg: $'No flake.lock in ($dir). Run `huta update ($name)` to create it.'}
   }
   let profile = profile-link $name
-  let installable = $'($dir)#yard-($name)'
+  let installable = $'($dir)#huta-($name)'
   %mkdir ($profile | path dirname)
   print $'Installing ($installable) into ($profile)'
   ^nix build --no-link --no-update-lock-file --profile $profile $installable
@@ -103,7 +103,7 @@ def install-profile [name: string, dir: string] {
 
 # Create or update the lock files of both flakes: project and user.
 #
-# Run `yard install` to set the profiles to them. If one fails, the other is
+# Run `huta install` to set the profiles to them. If one fails, the other is
 # still updated.
 export def update [] {
   for-profiles update {
@@ -117,7 +117,7 @@ export def "update project" [] {
   let dir = flake-dir project
   if $dir == null { return }
   ^nix flake update --flake $dir
-  print 'Run `yard install project` to apply it, and commit flake.lock.'
+  print 'Run `huta install project` to apply it, and commit flake.lock.'
 }
 
 # Create or update the dotfiles flake's lock file, for user: coding agents and tools.
@@ -126,7 +126,7 @@ export def "update user" [] {
   if $dir == null { return }
   ^nix flake update --flake $dir
   print ($'
-    Run `yard install user` to apply it, and commit and push
+    Run `huta install user` to apply it, and commit and push
     ($dir | path join flake.lock).
     ' | str dedent)
 }
@@ -155,21 +155,21 @@ def flake-dir [name: string, --required] {
     return
   }
   let repo = if $name == 'user' { $home_dir } else { $dir }
-  let fix = if $name == 'user' and ($env.YARD_DOTFILES_REPO? | is-empty) {
-    'it is optional, and comes from your dotfiles, YARD_DOTFILES_REPO'
+  let fix = if $name == 'user' and ($env.HUTA_DOTFILES_REPO? | is-empty) {
+    'it is optional, and comes from your dotfiles, HUTA_DOTFILES_REPO'
   } else if ($repo | path join '.git' | path exists) {
     'add one, as the README shows'
   } else {
-    'run `yard setup`'
+    'run `huta setup`'
   }
   print --stderr $'No flake.nix in ($dir), so no ($name) profile: ($fix).'
 }
 
-# Show the state of this yard, and of the /nix it shares with other yards.
+# Show the state of this huta, and of the /nix it shares with other hutas.
 #
 # Each part is a command of its own, which gives data to filter.
 export def status [] {
-  print (status yard | table)
+  print (status container | table)
   print 'Profiles:'
   print (status profiles | table)
   print 'Projects in /nix:'
@@ -178,16 +178,16 @@ export def status [] {
   print (status workspaces | table)
 }
 
-# Show this yard: its image, project and repository.
-export def "status yard" []: nothing -> record {
-  let nixpkgs = %open --raw ($yard_dir | path join 'flake.lock') | from json | get nodes.nixpkgs.locked
+# Show this container: its image, project and repository.
+export def "status container" []: nothing -> record {
+  let nixpkgs = %open --raw ($huta_dir | path join 'flake.lock') | from json | get nodes.nixpkgs.locked
   let flake = (project-dir) | path join 'flake.nix'
   {
     version: (image-version)
     hash: (image-hash)
     nixpkgs: $'($nixpkgs.rev | str substring 0..11), ($nixpkgs.lastModified * 1_000_000_000 | into datetime | format date '%Y-%m-%d')'
-    project: $env.YARD_PROJECT_NAME
-    repository: $env.YARD_PROJECT_REPO
+    project: $env.HUTA_PROJECT_NAME
+    repository: $env.HUTA_PROJECT_REPO
     'project flake': (if ($flake | path exists) { $flake } else { 'none' })
     ci: ($env.CI? == 'true')
   }
@@ -200,7 +200,7 @@ export def "status profiles" []: nothing -> table {
 
 # Show the projects in /nix, with their images and profiles.
 #
-# And when a running yard last used them: `yard clean` deletes those unused for
+# And when a running huta last used them: `huta clean` deletes those unused for
 # 30 days, by default.
 export def "status projects" []: nothing -> table {
   projects
@@ -260,11 +260,11 @@ export def "list user" []: nothing -> table {
 # List this project's workspaces' environments, with their packages.
 #
 # Each directory's dev shell, as direnv last loaded it: its packages, the dev
-# shell's own, with their versions, a row each. `yard clean` deletes those
+# shell's own, with their versions, a row each. `huta clean` deletes those
 # whose directory is gone.
 export def "list workspaces" []: nothing -> table {
   workspaces
-  | where project == $env.YARD_PROJECT_NAME
+  | where project == $env.HUTA_PROJECT_NAME
   | each {|workspace|
     # nix-direnv's cached environment: nativeBuildInputs is the dev shell's
     # package list, without what the standard environment adds. None if its
@@ -297,7 +297,7 @@ export def "list workspaces" []: nothing -> table {
 def packages [profile: string]: nothing -> table {
   let link = $packages_dir | path join $profile
   if not ($link | path exists) {
-    print --stderr $'No ($profile) profile yet: run `yard install ($profile)`.'
+    print --stderr $'No ($profile) profile yet: run `huta install ($profile)`.'
     return []
   }
   ^nix-store --query --references ($link | path expand)
@@ -333,7 +333,7 @@ def split-store-name []: string -> record {
 # Show what each install changed in both profiles, with versions.
 #
 # Packages added, removed or updated, and sizes. Generation by generation, as
-# far back as there are generations: `yard clean` deletes those replaced more
+# far back as there are generations: `huta clean` deletes those replaced more
 # than 30 days ago, by default.
 export def history [] {
   print-history project
@@ -353,19 +353,19 @@ export def "history user" [] {
 def print-history [profile: string] {
   let link = profile-link $profile
   if not ($link | path exists) {
-    print --stderr $'No ($profile) profile yet: run `yard install ($profile)`.'
+    print --stderr $'No ($profile) profile yet: run `huta install ($profile)`.'
     return
   }
   print $'($profile):'
   ^nix profile diff-closures --profile $link
 }
 
-# Delete what no yard uses any more from /nix, and then unused store paths.
+# Delete what no huta uses any more from /nix, and then unused store paths.
 #
-# Projects no yard has used for 30 days (or --days), except this yard's own:
+# Projects no huta has used for 30 days (or --days), except this huta's own:
 # their images, profiles and workspaces' environments; environments of this
 # project's workspaces that are gone; and profile generations replaced longer
-# ago than that, or with --old-generations however recently. A running yard
+# ago than that, or with --old-generations however recently. A running huta
 # uses its project all the time. The current generations always stay. Nix's cache
 # of downloads and evaluations goes once it's over 1 GB.
 export def clean [
@@ -403,10 +403,10 @@ export def clean [
   }
 }
 
-# What yard clean can delete that something still uses.
+# What huta clean can delete that something still uses.
 def warn-clean [old_generations: bool] {
   print --stderr ("
-    If /nix is shared by other projects' yards, as the yard-nix volume is,
+    If /nix is shared by other projects' hutas, as the huta-nix volume is,
     this also deletes their old generations, and what only their result links
     keep.
     " | str dedent)
@@ -422,9 +422,9 @@ def cache-size []: nothing -> filesize {
   if ($cache_dir | path exists) { %du $cache_dir | get 0.apparent } else { 0b }
 }
 
-# The projects in /nix: the version and hash of the image each one's yard
-# last ran, its profiles, when a yard last used it, and whether it's this
-# yard's.
+# The projects in /nix: the version and hash of the image each one's huta
+# last ran, its profiles, when a huta last used it, and whether it's this
+# huta's.
 def projects []: nothing -> table {
   if not ($roots_dir | path exists) { return [] }
   %ls --long --all $roots_dir
@@ -443,14 +443,14 @@ def projects []: nothing -> table {
         | str join ', '
       )
       'last used': $dir.modified
-      'this yard': ($name == $env.YARD_PROJECT_NAME?)
+      'this huta': ($name == $env.HUTA_PROJECT_NAME?)
     }
   }
   | sort-by 'last used' --reverse
 }
 
 def unused-projects [since: datetime]: nothing -> table {
-  projects | where {|it| not $it.'this yard' and $it.'last used' < $since }
+  projects | where {|it| not $it.'this huta' and $it.'last used' < $since }
 }
 
 # Every workspace with an environment, of every project: its directory, read
@@ -470,9 +470,9 @@ def workspaces []: nothing -> table {
 }
 
 # This project's workspaces that are gone: their directory, or its .envrc.
-# Other projects' are in homes this yard doesn't have.
+# Other projects' are in homes this huta doesn't have.
 def gone-workspaces []: nothing -> table {
   workspaces
-  | where project == $env.YARD_PROJECT_NAME?
+  | where project == $env.HUTA_PROJECT_NAME?
   | where {|it| not ($it.directory | path join '.envrc' | path exists) }
 }

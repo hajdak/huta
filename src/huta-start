@@ -1,15 +1,15 @@
-#!/yard/packages/image/bin/nu
+#!/huta/packages/image/bin/nu
 
 use std-rfc/str
-use ./yard-paths.nu *
+use ./huta-paths.nu *
 
 # What the image runs when a container starts: setting it up for its project,
-# and the SSH server. What you run in it is in yard.
+# and the SSH server. What you run in it is in huta.
 
 const share_dir = $home_dir | path join 'share'
 const ssh_config_dir = $home_dir | path join '.ssh'
 const host_key = $ssh_config_dir | path join 'host_keys/id_ed25519'
-const sshd_config = '/run/yard/sshd_config'
+const sshd_config = '/run/huta/sshd_config'
 # sshd runs as dev, so it can't bind port 22 and can only log in dev.
 const sshd_port = 2222
 
@@ -25,29 +25,29 @@ def main [] {
 # Container entrypoint, run by the image: set it up, then run its command, in the
 # project's directory.
 #
-# The command is by default `yard-start command`. Any other, such as CI's, gets
-# the environment of the project's checkout, but for yard's own.
+# The command is by default `huta-start command`. Any other, such as CI's, gets
+# the environment of the project's checkout, but for huta's own.
 #
 # Run by `nix shell` (see Containerfile), which puts the image package in front
 # of PATH: remove it, so the profiles come first again, and
-# /yard/packages/image stands for it.
+# /huta/packages/image stands for it.
 def "main entrypoint" [...command: oneof<string, bool, nothing>] {
   # Nu parses true, false and null as values. Restore their spelling for exec.
   let command = $command | each { default 'null' | into string }
   $env.PATH = $env.PATH | where {|dir| not ($dir | str starts-with '/nix/store/') }
   init
   cd (project-dir)
-  # Yard's own commands must work even with a broken workspace or profile.
+  # Huta's own commands must work even with a broken workspace or profile.
   match $command.0? {
-    yard | '/yard/bin/yard' => { exec /yard/bin/yard ...($command | skip 1) }
-    yard-start | '/yard/bin/yard-start' => { exec /yard/bin/yard-start ...($command | skip 1) }
+    huta | '/huta/bin/huta' => { exec /huta/bin/huta ...($command | skip 1) }
+    huta-start | '/huta/bin/huta-start' => { exec /huta/bin/huta-start ...($command | skip 1) }
     _ if ('.envrc' | path exists) => { exec direnv exec . ...$command }
     _ => { exec ...$command }
   }
 }
 
 # Set the container up, at every start. Not a command: the running sshd
-# wouldn't see what it changes, and the YARD_* variables are fixed when the
+# wouldn't see what it changes, and the HUTA_* variables are fixed when the
 # container is created.
 def init [] {
   check-environment
@@ -65,24 +65,24 @@ def init [] {
 }
 
 # The image is the same for every project: the container's environment names
-# the project (YARD_PROJECT_NAME, YARD_PROJECT_REPO, YARD_DOTFILES_REPO).
+# the project (HUTA_PROJECT_NAME, HUTA_PROJECT_REPO, HUTA_DOTFILES_REPO).
 def check-environment [] {
-  for name in [YARD_PROJECT_NAME YARD_PROJECT_REPO] {
+  for name in [HUTA_PROJECT_NAME HUTA_PROJECT_REPO] {
     if ($env | get --optional $name | is-empty) {
       error make {msg: $"environment variable ($name) is not set"}
     }
   }
   # The Compose project name is a single directory in both ~/work and /nix.
-  if $env.YARD_PROJECT_NAME !~ '^[a-z0-9][a-z0-9_-]*$' {
+  if $env.HUTA_PROJECT_NAME !~ '^[a-z0-9][a-z0-9_-]*$' {
     error make --unspanned {
-      msg: 'Invalid YARD_PROJECT_NAME'
+      msg: 'Invalid HUTA_PROJECT_NAME'
       help: 'Use lowercase letters, digits, hyphens and underscores. Start with a letter or digit.'
     }
   }
 }
 
 # Without its configuration directory, Nu's first session makes one with a
-# default config.nu and env.nu, which `yard setup` would then find in the way of
+# default config.nu and env.nu, which `huta setup` would then find in the way of
 # the dotfiles' own. With one, even empty, it makes neither.
 def create-nu-config-dir [] {
   mkdir $nu.default-config-dir
@@ -97,8 +97,8 @@ def link-packages-to-profiles [] {
 }
 
 # Add a root for the image package to the project's directory in /nix, which
-# keeps it there: a link named after the version, so `yard status` can show
-# that too. Then delete the root of the version this yard ran before.
+# keeps it there: a link named after the version, so `huta status` can show
+# that too. Then delete the root of the version this huta ran before.
 def add-image-root [] {
   let dir = project-roots-dir | path join 'image'
   let root = $dir | path join (image-version)
@@ -107,8 +107,8 @@ def add-image-root [] {
   for old in (ls --all $dir | where name != $root) { rm $old.name }
 }
 
-# Mark this yard's project as used, for `yard clean`, which deletes those no
-# yard has used for a while: the time of its directory in /nix. `yard-start
+# Mark this huta's project as used, for `huta clean`, which deletes those no
+# huta has used for a while: the time of its directory in /nix. `huta-start
 # command` keeps the time current.
 def mark-used [] {
   touch (project-roots-dir)
@@ -118,19 +118,19 @@ def mark-used [] {
 # keep SSH available so the user can set up or repair the project.
 def install-profiles [] {
   if $env.CI? == 'true' {
-    ^/yard/bin/yard install
+    ^/huta/bin/huta install
     return
   }
   try {
     if (ls --all (project-dir) | is-empty) {
-      print --stderr 'Run `yard setup` to clone the project and install its tools.'
+      print --stderr 'Run `huta setup` to clone the project and install its tools.'
       # The dotfiles may already be there after a partial setup.
-      if ($user_flake | path join 'flake.nix' | path exists) { ^/yard/bin/yard install user }
+      if ($user_flake | path join 'flake.nix' | path exists) { ^/huta/bin/huta install user }
     } else {
-      ^/yard/bin/yard install
+      ^/huta/bin/huta install
     }
   } catch {
-    print --stderr 'Starting anyway. Run `yard install` to retry failed installations.'
+    print --stderr 'Starting anyway. Run `huta install` to retry failed installations.'
   }
 }
 
@@ -139,7 +139,7 @@ def install-profiles [] {
 def link-ssh-keys [] {
   install -d -m 700 $ssh_config_dir
   link-key ($share_dir | path join 'ssh/id_ed25519.pub') ($ssh_config_dir | path join 'authorized_keys')
-  link-key ($share_dir | path join 'ssh/id_ed25519_yard') ($ssh_config_dir | path join 'id_ed25519')
+  link-key ($share_dir | path join 'ssh/id_ed25519_huta') ($ssh_config_dir | path join 'id_ed25519')
 }
 
 # Keep existing keys and links, even when their targets are missing.
@@ -161,7 +161,7 @@ def create-host-key [] {
 # The container's environment, with what compose.yaml adds, but without what
 # belongs to a process or session. For what doesn't inherit it: sshd passes it to
 # SSH sessions with SetEnv, Nu sessions read /etc/environment (see
-# yard-shell.nu), and so do tools such as Rex for SSH remotes, which see only
+# huta-shell.nu), and so do tools such as Rex for SSH remotes, which see only
 # that and PATH. As this process got it, without what Nu adds to $env, but with
 # the PATH that `main entrypoint` set.
 def session-environment []: nothing -> record {
@@ -194,13 +194,13 @@ def write-sshd-config [session_env: record] {
 # The image's default command: run the SSH server, in the foreground.
 #
 # In the background, it marks the project as used every minute (see
-# mark-used), as a yard that runs is in use, however long ago it started. With
+# mark-used), as a huta that runs is in use, however long ago it started. With
 # sh, as Nu's own jobs end at exec. Every minute, as sleep stands still while the
-# computer sleeps: after a long one, another yard's `yard clean` could come first.
+# computer sleeps: after a long one, another huta's `huta clean` could come first.
 #
 # By its absolute path: sshd re-executes itself for each connection, and
 # refuses to start without one.
 def "main command" [] {
   sh -c 'while sleep 1m; do touch -c "$0"; done &' (project-roots-dir)
-  exec /yard/packages/image/bin/sshd -D -e -f $sshd_config
+  exec /huta/packages/image/bin/sshd -D -e -f $sshd_config
 }

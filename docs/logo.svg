@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Yard">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Huta">
 <defs>
 <filter id="b0" filterUnits="userSpaceOnUse" x="-100" y="-120" width="400" height="400"><feGaussianBlur stdDeviation=".3"/></filter><filter id="b1" filterUnits="userSpaceOnUse" x="-100" y="-120" width="400" height="400"><feGaussianBlur stdDeviation=".6"/></filter>
 <filter id="b2" filterUnits="userSpaceOnUse" x="-100" y="-120" width="400" height="400"><feGaussianBlur stdDeviation="1.5"/></filter>

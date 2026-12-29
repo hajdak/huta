@@ -1,4 +1,4 @@
-# direnv's configuration in a yard (DIRENV_CONFIG=/yard/direnv), for each
+# direnv's configuration in a huta (DIRENV_CONFIG=/huta/direnv), for each
 # workspace's environment from its project flake's dev shell (`use flake` in its
 # .envrc). See docs/architecture.md.
 
@@ -8,5 +8,5 @@ hide_env_diff = true
 
 [whitelist]
 # Every .envrc under ~/work is trusted, without `direnv allow` in each
-# worktree: the yard's own repositories.
+# worktree: the huta's own repositories.
 prefix = ["/home/dev/work/"]

@@ -1,5 +1,5 @@
 {
-  description = "Yard: everything the image is made of, and what building it takes";
+  description = "Huta: everything the image is made of, and what building it takes";
 
   # The same in every project, as the image is. The image package's store
   # path has the image's hash (see docs/architecture.md).
@@ -19,10 +19,10 @@
       packages = forAllSystems (
         pkgs:
         let
-          # Use /yard/bin/nix as the fallback too, so nix-direnv doesn't
+          # Use /huta/bin/nix as the fallback too, so nix-direnv doesn't
           # bring a second Nix into the image.
           nixDirenv = pkgs.nix-direnv.override {
-            nix = pkgs.writeShellScriptBin "nix" ''exec /yard/bin/nix "$@"'';
+            nix = pkgs.writeShellScriptBin "nix" ''exec /huta/bin/nix "$@"'';
           };
 
           # Libraries for programs built outside Nix, which nix-ld loads them
@@ -32,7 +32,7 @@
           # OpenSSH and git. ld.so is glibc's loader
           # (NIX_LD). Laid out as NixOS's programs.nix-ld does.
           nixLdLibraries = pkgs.buildEnv {
-            name = "yard-nix-ld-libraries";
+            name = "huta-nix-ld-libraries";
             paths = map pkgs.lib.getLib (
               with pkgs;
               [
@@ -50,20 +50,20 @@
           };
         in
         {
-          # Nix, statically linked, so it runs from /yard/bin, outside /nix,
+          # Nix, statically linked, so it runs from /huta/bin, outside /nix,
           # which a volume hides: it copies the image package into that /nix
-          # at every start. Also the Nix the yard scripts use.
+          # at every start. Also the Nix the huta scripts use.
           nix = pkgs.nixStatic;
 
           # Everything else the image is made of, on top of an empty one: Nu
-          # for the yard scripts and the login shell, the tools of the
-          # container, and the base layout `yard-image provision` links into /
+          # for the huta scripts and the login shell, the tools of the
+          # container, and the base layout `huta-image provision` links into /
           # (bash for /bin/sh, env for /usr/bin/env, CA certificates, nix-ld as
           # the standard loader, so binaries built for other distributions
           # run). SDKs, and Podman for a project that runs containers, are in
           # the project profile.
-          yard-image = pkgs.buildEnv {
-            name = "yard-image";
+          huta-image = pkgs.buildEnv {
+            name = "huta-image";
             paths = with pkgs; [
               nushell
               cacert
@@ -96,8 +96,8 @@
               gitMinimal # Without Perl, Python, docs and send-email/svn/p4
               openssh
 
-              # Each workspace's environment, with yard's configuration in
-              # /yard/direnv (see docs/architecture.md).
+              # Each workspace's environment, with huta's configuration in
+              # /huta/direnv (see docs/architecture.md).
               direnv
               # nix-direnv 4.0 redirects Nix's output to a verbose log.
               # Keep progress and errors on stderr in the shell and CI.
@@ -113,8 +113,8 @@
         }
       );
 
-      # To work on yard itself (.envrc), what `build` needs: Nu, the same as the
-      # image's, Podman, the host's in a yard, and Git. The image package doesn't
+      # To work on huta itself (.envrc), what `build` needs: Nu, the same as the
+      # image's, Podman, the host's in a huta, and Git. The image package doesn't
       # depend on it. Without a C compiler, as nothing here needs one.
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShellNoCC {

@@ -1,0 +1,10 @@
+#!/huta/packages/image/bin/nu
+
+# The commands of huta.nu as a program, for Bash, SSH commands and scripts. A
+# script's subcommands start with main, and a module's with its name.
+module main { export use ./huta.nu * }
+use main
+
+def main [] {
+  help main
+}

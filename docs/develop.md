@@ -1,17 +1,17 @@
 # Develop
 
-How yard works inside, and why, is in [architecture.md](architecture.md).
+How huta works inside, and why, is in [architecture.md](architecture.md).
 
 ## Build and test the image
 
-`build` needs Nu, Podman and Git. In a yard with [access to the host's
-Podman](../README.md#run-containers-from-a-yard), a checkout in `~/work`
+`build` needs Nu, Podman and Git. In a huta with [access to the host's
+Podman](../README.md#run-containers-from-a-huta), a checkout in `~/work`
 has them, from its dev shell.
 
 ```nu
-./build image  # build it, as localhost/yard:latest
-./build test   # build it as yard:test, and test it
-./build run    # build it as yard:test, and open a shell in it
+./build image  # build it, as localhost/huta:latest
+./build test   # build it as huta:test, and test it
+./build run    # build it as huta:test, and open a shell in it
 ./build run -- git --version  # run a command with flags
 ```
 
@@ -20,15 +20,15 @@ Without flags, `./build run bash` works too.
 
 Both `test` and `run` use a disposable home and Nix store. They remove their
 containers and temporary repositories even if setup fails. The tests also
-use an anonymous Podman volume for `/nix` so two yards can share it. CI
+use an anonymous Podman volume for `/nix` so two hutas can share it. CI
 runs `./build test` on every push, and for pull requests from forks.
 
 The project and dotfiles in `test/` provide Lua and Hello. In `./build run`,
-start with `yard setup` to clone them and install their tools. Setup and
+start with `huta setup` to clone them and install their tools. Setup and
 the tests need network access.
 
 To try a local build in a project, set its `image:` to
-`localhost/yard:latest`.
+`localhost/huta:latest`.
 
 ### Checks in `./build test`
 
@@ -54,11 +54,11 @@ To try a local build in a project, set its `image:` to
   SSH startup with a failing `sshd` first on `PATH`.
 - `project-name` accepts valid names and rejects paths and invalid characters.
 - `mark` checks the image root, project timestamp and background refresh.
-- `shadowing` puts other programs named `nu`, `yard` and `yard-start` first
+- `shadowing` puts other programs named `nu`, `huta` and `huta-start` first
   on `PATH`. Startup must use the image's scripts and preserve the user's
   command search order.
 - `entrypoint` checks the working directory, environment, arguments, exit
-  codes and separation of `/run/yard/sshd_config` from the user's files.
+  codes and separation of `/run/huta/sshd_config` from the user's files.
 - `ci` runs with no `.envrc`, a custom one and the recommended one. It
   checks that failed installs or dev shells stop CI, even with a cached
   environment, and that loading the workspace preserves a stale lock.
@@ -89,7 +89,7 @@ To try a local build in a project, set its `image:` to
 
 - `completions` and `welcome` check the interactive shell's commands, flags
   and greeting, and that starting it writes no default configuration.
-- `overrides` checks Yard with user aliases, replacement commands and
+- `overrides` checks Huta with user aliases, replacement commands and
   trash enabled.
 - `workspace` checks that the README's `watch_file` example refreshes the
   shell when only an imported file changes. It also loads worktrees with
@@ -103,8 +103,8 @@ To try a local build in a project, set its `image:` to
 
 - `clean-dry-run` previews cleanup and checks that nothing was deleted.
 - `clean` checks which projects, workspaces, tools and caches survive.
-- `shared-store` checks that cleanup in a second yard removes an inactive
-  project and keeps the first yard's profiles and workspace.
+- `shared-store` checks that cleanup in a second huta removes an inactive
+  project and keeps the first huta's profiles and workspace.
 
 ## Update the image's tools
 
@@ -119,7 +119,7 @@ next one, or restore `flake.lock`.
 
 ## Website
 
-<https://hajdak.github.io/yard/> is `docs/index.html`, with `docs/logo.svg`.
+<https://hajdak.github.io/huta/> is `docs/index.html`, with `docs/logo.svg`.
 GitHub Pages publishes `docs/` from `main` at every push, as it is:
 `docs/.nojekyll` turns off Jekyll. The repository's settings, under Pages,
 select the branch and the directory.
@@ -135,20 +135,20 @@ pre-release suffix such as `-rc.1`. Omit build metadata such as `+build.5`.
 The release workflow checks the tag and release notes before starting CI.
 
 In [CHANGELOG.md](../CHANGELOG.md), rename `Unreleased` to the version and its
-date, such as `2.0.0 (2026-12-31)`, commit, and push a version tag:
+date, such as `1.0.0 (2026-12-31)`, commit, and push a version tag:
 
 ```nu
-git tag v2.0.0
-git push origin v2.0.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
-- **Major** (`3.0.0`): projects have to change something.
-- **Minor** (`2.1.0`): something new.
-- **Patch** (`2.0.1`): a fix, or newer packages.
+- **Major** (`2.0.0`): projects have to change something.
+- **Minor** (`1.1.0`): something new.
+- **Patch** (`1.0.1`): a fix, or newer packages.
 
 GitHub Actions tests the image, builds it for both architectures and pushes it to
-`ghcr.io/hajdak/yard` as `2.0.0`, `2.0`, `2` and `latest`. A pre-release, such
-as `v2.1.0-rc.1`, is tagged only as itself.
+`ghcr.io/hajdak/huta` as `1.0.0`, `1.0`, `1` and `latest`. A pre-release, such
+as `v1.1.0-rc.1`, is tagged only as itself.
 
 Then it makes a GitHub release with the version's section of the changelog, or
 `Unreleased` for a pre-release. Without one, nothing is released.

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Yard: development containers for you and your coding agents</title>
+<title>Huta: development containers for you and your coding agents</title>
 <meta name="description" content="Development containers you and your coding agents can live in.">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -105,20 +105,20 @@
 <body>
 <header>
   <div class="robot"><img src="logo.svg" alt="" width="384" height="384"></div>
-  <h1>Yard</h1>
+  <h1>Huta</h1>
   <p class="tagline">Development containers you and your coding agents can live in.</p>
-  <a class="button" href="https://github.com/hajdak/yard">View on GitHub</a>
+  <a class="button" href="https://github.com/hajdak/huta">View on GitHub</a>
 </header>
 <!-- The About section of README.md: change both (`./build test` compares them). -->
 <main>
-<p>Yard gives you and your coding agents a development container for each
+<p>Huta gives you and your coding agents a development container for each
     project. Keep it running for days, or start a fresh one for a single
     agent session or CI job. Connect over SSH or as a Dev Container and work
     with the project's SDKs alongside your own tools.</p>
 <ul>
   <li><strong>One image for every project.</strong> Start from a prebuilt image. Add a tool
     or upgrade an SDK without writing a Dockerfile or rebuilding the image.</li>
-  <li><strong>Describe your tools once.</strong> List them in <code>flake.nix</code>. Yard downloads
+  <li><strong>Describe your tools once.</strong> List them in <code>flake.nix</code>. Huta downloads
     them, puts them on <code>PATH</code> and sets the environment variables they need.</li>
   <li><strong>The same versions for everyone.</strong> Commit <code>flake.lock</code> so your laptop,
     your teammates and CI use the same project tools.</li>
@@ -138,7 +138,7 @@
     the container as an unprivileged user. You choose which host directories
     to share.</li>
 </ul>
-<p>Yard is an OCI image for arm64 and x86-64. It works with Podman, Docker
+<p>Huta is an OCI image for arm64 and x86-64. It works with Podman, Docker
     and other container engines. It includes <a href="https://nixos.org">Nix</a> for
     package management and <a href="https://www.nushell.sh">Nushell</a> for the shell
     and scripts. You don't need either on your machine.</p>

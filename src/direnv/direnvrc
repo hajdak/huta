@@ -1,30 +1,30 @@
 # shellcheck shell=bash
-# direnv's library in a yard (DIRENV_CONFIG=/yard/direnv), loaded before each
+# direnv's library in a huta (DIRENV_CONFIG=/huta/direnv), loaded before each
 # .envrc.
 
 # nix-direnv: `use flake`, cached, with GC roots. From the image package.
-source /yard/packages/image/share/nix-direnv/direnvrc
+source /huta/packages/image/share/nix-direnv/direnvrc
 
 # A failed `use flake` must stop loading the workspace, even with a cached shell.
 nix_direnv_disallow_fallback
 strict_env
 
 # Each directory's cache and GC roots under /nix, not in its .direnv: every
-# project's yard shares /nix, not homes, and would collect what roots in
+# project's huta shares /nix, not homes, and would collect what roots in
 # another home keep. By project, as homes of different projects can have the
-# same paths. The time says when it was last loaded, for `yard status`. `yard
+# same paths. The time says when it was last loaded, for `huta status`. `huta
 # clean` deletes those of directories that are gone.
-# The path is in yard-paths.nu's roots_dir.
+# The path is in huta-paths.nu's roots_dir.
 #
 # Named by its path, with + for /, such as +home+dev+work+gym for ~/work/gym.
-# yard reads the path back from it (see workspaces in yard.nu), so a + or % in
+# huta reads the path back from it (see workspaces in huta.nu), so a + or % in
 # the path itself is encoded, as in URLs.
 direnv_layout_dir() {
   local dir name
   name="${PWD//\%/%25}"
   name="${name//+/%2B}"
   name="${name//\//+}"
-  dir="/nix/var/nix/profiles/yard/${YARD_PROJECT_NAME:-none}/workspaces/$name"
+  dir="/nix/var/nix/profiles/huta/${HUTA_PROJECT_NAME:-none}/workspaces/$name"
   mkdir -p "$dir" && touch "$dir"
   printf '%s\n' "$dir"
 }
