@@ -1,5 +1,5 @@
 <h3 align="center">
-  <a href="https://hajdak.github.io/huta/"><img src="website/poster.webp" alt="Huta" width="400"></a>
+  <a href="https://hajdak.github.io/huta/"><img src="website/poster.webp" alt="huta" width="400"></a>
 </h3>
 
 <p align="center">
