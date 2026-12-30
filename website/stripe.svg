@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 7" width="44" height="7">
+<!-- A stripe in the poster's red, printed on old paper: uneven ink and worn edges. -->
+<filter id="print" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="3" seed="5" result="grain"/>
+<feDisplacementMap in="SourceGraphic" in2="grain" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="worn"/>
+<feColorMatrix in="grain" values=".8 0 0 0 .2  .24 0 0 0 .05  .16 0 0 0 .02  0 0 0 0 1" result="ink"/>
+<feComposite in="ink" in2="worn" operator="in"/>
+</filter>
+<path d="M4.500 1H43L39.500 6H1Z" filter="url(#print)"/>
+</svg>

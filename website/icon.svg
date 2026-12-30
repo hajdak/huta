@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Huta">
+<!-- The h of the poster's lettering, on its red banner with a paper edge. From Bevan Italic. -->
+<rect width="64" height="64" rx="9" fill="#f0cd92"/>
+<rect x="3.500" y="3.500" width="57" height="57" rx="6" fill="#98291a"/>
+<path d="M9.7 55 11.3 46.2H15.5L20.3 18.8H16.1L17.5 10.7L36.3 9L33.2 26.6Q37.2 22.8 43.2 22.8Q54.4 22.8 52.3 34.7L50.2 46.2H54.3L52.7 55H34.4L37.9 35.1Q38.2 33.3 37.7 32.5Q37.2 31.7 36.1 31.7Q34.9 31.7 33.6 32.6Q32.4 33.6 31.6 35.6L29.7 46.2H32.3L30.7 55Z" fill="#f8dfb4"/>
+</svg>

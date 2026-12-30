@@ -1,0 +1,39 @@
+# Publishes website/ to GitHub Pages, as it is, when it changes on main.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: [website/**, .github/workflows/website.yaml]
+  # By hand, from GitHub's Actions page.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  # To prove to Pages that the deployment comes from this workflow.
+  id-token: write
+
+concurrency:
+  # One at a time, and never stop one halfway.
+  group: website
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-26.04
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website
+
+      - name: Publish
+        id: publish
+        uses: actions/deploy-pages@v5

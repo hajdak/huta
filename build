@@ -36,7 +36,7 @@ def "main test" [] {
     podman cp ($root | path join 'build') $'($container):/tmp/test/build'
     podman cp ($root | path join 'test/test') $'($container):/tmp/test/test'
     podman cp ($root | path join 'README.md') $'($container):/tmp/test/README.md'
-    podman cp ($root | path join 'docs') $'($container):/tmp/test/docs'
+    podman cp ($root | path join 'website') $'($container):/tmp/test/website'
     podman cp ($root | path join '.github/workflows/release.yaml') $'($container):/tmp/test/release.yaml'
     podman start $container | ignore
     podman exec $container /tmp/test/test

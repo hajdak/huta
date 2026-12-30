@@ -38,14 +38,15 @@ $env.config.hooks.pre_prompt = $env.config.hooks.pre_prompt? | default [] | appe
 }
 
 # Huta's welcome in place of Nu's full one, the default, unless the user's
-# config chose another or none. In the logo's colors, the robot's orange and
-# the grass's green. The robot is Nerd Fonts' md-robot: a box in other fonts.
+# config chose another or none. In the poster's colors: molten orange, and its red,
+# brightened for dark terminals. The factory is Nerd Fonts' md-factory: a box in
+# other fonts.
 if $env.config.show_banner in [true full] {
   $env.config.show_banner = false
-  let robot = $"(ansi '#ff951a')(char --unicode f06a9)"
-  let green = ansi '#74c862'
+  let factory = $"(ansi '#f58a1f')(char --unicode f020f)"
+  let red = ansi '#d9412b'
   let reset = ansi reset
-  print $'($robot)($green)Huta($reset): Welcome to project ($green)($env.HUTA_PROJECT_NAME)($reset). For help: huta --help'
+  print $'($factory) ($red)huta($reset): Welcome to project ($red)($env.HUTA_PROJECT_NAME)($reset). For help: huta --help'
 }
 
 # huta's commands, in the session itself, so Tab completes them and their flags,

@@ -1,11 +1,12 @@
 <h3 align="center">
-  <img src="docs/logo.svg" alt="" width="160">
-  <br />
-  Huta
+  <a href="https://hajdak.github.io/huta/"><img src="website/poster.webp" alt="Huta" width="400"></a>
 </h3>
 
 <p align="center">
-  Development containers you and your coding agents can live in.
+  <b>Where bots cast your ideas into a better future.</b>
+  <br />
+  Development containers for you and your coding agents.
+  <br />
   <br />
   <a href="#about">About</a>
   ·

@@ -471,7 +471,7 @@ def "main overrides" [] {
 def "main welcome" [] {
   let output = nu --execute exit
   print $output
-  let welcome = $'(char --unicode f06a9)Huta: Welcome to project test. For help: huta --help'
+  let welcome = $'(char --unicode f020f) huta: Welcome to project test. For help: huta --help'
   assert ($welcome in ($output | ansi strip | lines))
   for name in [config.nu env.nu] {
     assert not ($nu.default-config-dir | path join $name | path exists) $name
@@ -742,26 +742,22 @@ def "main readme" [] {
   }
 }
 
-# The website has the text of the README's About section, and the files and the
-# parts of the logo it uses exist.
+# The website has the text of the README's About section, and the files it uses
+# exist.
 def "main website" [] {
   let about = open --raw /tmp/test/README.md
   | parse --regex '(?s)\n## About\n(?<text>.*?)\n## ' | get 0.text
   | str replace --all --regex '\[([^\]]+)\]\([^)]+\)' '$1'
   | str replace --all --regex '(?m)^- |\*\*|`' ''
-  let html = open --raw /tmp/test/docs/index.html
+  let html = open --raw /tmp/test/website/index.html
   let page = $html
   | parse --regex '(?s)<main>(?<text>.*)</main>' | get 0.text
   | str replace --all --regex '<[^>]+>' ''
   assert equal ($page | split row --regex '\s+') ($about | split row --regex '\s+')
 
   let files = $html | parse --regex '(?:src="|href="|url\()(?<file>[^":)]+)[")]' | get file | uniq
-  assert ('logo.svg' in $files)
-  for file in $files { assert ('/tmp/test/docs' | path join $file | path exists) $file }
-  let logo = open --raw /tmp/test/docs/logo.svg
-  let parts = $html | parse --regex '\.(?<part>robot-[a-z]+)' | get part | uniq
-  assert ($parts | is-not-empty)
-  for part in $parts { assert str contains $logo $'class="($part)"' }
+  for file in [icon.svg poster.webp] { assert ($file in $files) $file }
+  for file in $files { assert ('/tmp/test/website' | path join $file | path exists) $file }
 }
 
 # The workflow and both Compose files must agree on the service and its mounts.

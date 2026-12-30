@@ -1,4 +1,5 @@
-Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
+Bevan: Copyright 2016 The Bevan Project Authors (https://github.com/googlefonts/BevanFont)
+Zilla Slab: Copyright 2017, The Mozilla Foundation
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 
