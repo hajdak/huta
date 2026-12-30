@@ -39,7 +39,16 @@
     font: 1.125rem/1.6 'Zilla Slab', Georgia, serif;
   }
   /* Behind the page: molten steel, just below the edge of the window. */
-  .glow, .sparks { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+  .background, .screen, .screen > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .background { position: fixed; z-index: -1; pointer-events: none; }
+  /* Safari on iOS doesn't draw what's fixed under its toolbar, but does draw the
+     page. So there the background is a part of the page, and the script moves it
+     along. It goes on below the screen, so none is missing while it catches up. */
+  @supports (-webkit-touch-callout: none) {
+    html { position: relative; }
+    .background { position: absolute; overflow: clip; }
+    .screen { --below: 240px; height: calc(100lvh + var(--below)); will-change: transform; }
+  }
   header { text-align: center; }
   h1 { margin: 0; }
   h1 img {
@@ -92,8 +101,10 @@
 </style>
 </head>
 <body>
-<canvas class="glow" aria-hidden="true"></canvas>
-<canvas class="sparks" aria-hidden="true"></canvas>
+<div class="background" aria-hidden="true"><div class="screen">
+  <canvas class="glow"></canvas>
+  <canvas class="sparks"></canvas>
+</div></div>
 <header>
   <h1><img src="poster.webp" alt="Huta" width="1254" height="1254"></h1>
   <p class="tagline">Where bots cast your ideas into a better future.</p>
@@ -141,6 +152,7 @@ void main() { gl_Position = vec4(corner, 0., 1.); }
 <script id="glow-fragment" type="x-shader/x-fragment">
 precision highp float;
 uniform float height;
+uniform float below;
 uniform float time;
 
 float random(vec2 p) {
@@ -169,14 +181,14 @@ float clouds(vec2 p) {
 }
 
 void main() {
-  // In heights of the window, from its bottom left corner.
-  vec2 p = gl_FragCoord.xy / height;
+  // In heights of the screen, from its bottom left corner.
+  vec2 p = (gl_FragCoord.xy - vec2(0., below)) / height;
   // The steel isn't equally hot everywhere, and that changes slowly.
   float steel = smoothstep(.2, .8, clouds(vec2(p.x * 1.7 + time * .03, time * .09)));
   // Smoke swirls up through the light, and hides some of it.
   vec2 swirl = vec2(clouds(p * 2.4 - vec2(0., time * .13)), clouds(p * 2.4 + vec2(5.2, -time * .1)));
   float smoke = clouds(p * vec2(3.2, 2.1) + swirl * 2.2 - vec2(time * .02, time * .19));
-  float light = exp(-p.y / (.07 + .15 * steel)) * (.3 + .7 * steel);
+  float light = exp(-max(p.y, 0.) / (.07 + .15 * steel)) * (.3 + .7 * steel);
   light *= mix(.25, 1.2, smoothstep(.3, .72, smoke));
   light = min(light, 1.);
   vec3 color = vec3(.018, .013, .011) + vec3(.2, .022, .01) * light + vec3(.07, .022, .002) * light * light * light;
@@ -186,13 +198,25 @@ void main() {
 }
 </script>
 <script>
-glowAndSpark(document.querySelector('.glow'), document.querySelector('.sparks'))
+glowAndSpark(document.querySelector('.screen'))
 
 // Molten steel, unseen below the window: its glow, and sparks that rise with the
 // hot air. With reduced motion the glow is still, and there are no sparks.
-function glowAndSpark(glow, sparks) {
-  const drawGlow = prepareGlow(glow)
-  const drawSparks = prepareSparks(sparks)
+function glowAndSpark(screen) {
+  // The screen's size, and how far the background goes on below it.
+  const size = { width: 0, height: 0, below: 0 }
+  const inPage = getComputedStyle(screen.parentElement).position === 'absolute'
+  const measure = () => {
+    size.below = parseFloat(getComputedStyle(screen).getPropertyValue('--below')) || 0
+    size.width = screen.clientWidth
+    size.height = screen.clientHeight - size.below
+  }
+  const follow = () => { if (inPage) screen.style.transform = `translateY(${scrollY}px)` }
+  measure()
+  follow()
+  addEventListener('scroll', follow, { passive: true })
+  const drawGlow = prepareGlow(screen.querySelector('.glow'), size)
+  const drawSparks = prepareSparks(screen.querySelector('.sparks'), size)
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let last
   const animate = now => {
@@ -201,6 +225,7 @@ function glowAndSpark(glow, sparks) {
       drawSparks.clear()
       return drawGlow(0)
     }
+    follow()
     // 30 frames a second are enough.
     if (last === undefined || now - last > 30) {
       drawGlow(now / 1000)
@@ -210,13 +235,16 @@ function glowAndSpark(glow, sparks) {
     requestAnimationFrame(animate)
   }
   still.addEventListener('change', () => { if (!still.matches) requestAnimationFrame(animate) })
-  addEventListener('resize', () => { if (still.matches) drawGlow(0) })
+  addEventListener('resize', () => {
+    measure()
+    if (still.matches) drawGlow(0)
+  })
   requestAnimationFrame(animate)
 }
 
 // Return a function that draws the glow at a time in seconds. Without WebGL
 // there's none, and the background is black.
-function prepareGlow(canvas) {
+function prepareGlow(canvas, size) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' })
   if (!gl) return () => {}
   const program = gl.createProgram()
@@ -236,14 +264,16 @@ function prepareGlow(canvas) {
   gl.enableVertexAttribArray(corner)
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
   const height = gl.getUniformLocation(program, 'height')
+  const below = gl.getUniformLocation(program, 'below')
   const time = gl.getUniformLocation(program, 'time')
   return seconds => {
     // Also on sharper screens, one pixel for each of CSS is enough.
-    if (canvas.width !== innerWidth || canvas.height !== innerHeight) {
-      Object.assign(canvas, { width: innerWidth, height: innerHeight })
-      gl.viewport(0, 0, innerWidth, innerHeight)
+    if (canvas.width !== size.width || canvas.height !== size.height + size.below) {
+      Object.assign(canvas, { width: size.width, height: size.height + size.below })
+      gl.viewport(0, 0, canvas.width, canvas.height)
     }
-    gl.uniform1f(height, innerHeight)
+    gl.uniform1f(height, size.height)
+    gl.uniform1f(below, size.below)
     gl.uniform1f(time, seconds)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
@@ -251,7 +281,7 @@ function prepareGlow(canvas) {
 
 // Return a function that moves the sparks on, by the seconds since the last
 // time, and draws them.
-function prepareSparks(canvas) {
+function prepareSparks(canvas, size) {
   const context = canvas.getContext('2d')
   const between = (from, to) => from + Math.random() * (to - from)
   let sparks = []
@@ -260,24 +290,24 @@ function prepareSparks(canvas) {
     // Most are small and slow, few are big and fast.
     const force = Math.random() ** 2
     sparks.push({
-      x: between(0, innerWidth), y: innerHeight + 5,
-      vx: between(-10, 10), rise: innerHeight * (.05 + .13 * force + between(0, .04)),
+      x: between(0, size.width), y: size.height + 5,
+      vx: between(-10, 10), rise: size.height * (.05 + .13 * force + between(0, .04)),
       size: 1 + 1.5 * force, age: 0, life: between(2.5, 5) + 4 * force,
       sway: between(0, 100), flicker: between(5, 14),
     })
   }
 
   const draw = (now, seconds) => {
-    const width = Math.round(innerWidth * devicePixelRatio)
-    const height = Math.round(innerHeight * devicePixelRatio)
+    const width = Math.round(size.width * devicePixelRatio)
+    const height = Math.round((size.height + size.below) * devicePixelRatio)
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height })
     context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
-    context.clearRect(0, 0, innerWidth, innerHeight)
+    context.clearRect(0, 0, size.width, size.height + size.below)
     context.lineCap = 'round'
 
     // One by one, from anywhere: sometimes more, sometimes hardly any.
     const gust = (2 + Math.sin(now * .37) + Math.sin(now * .83 + 2)) / 4
-    if (Math.random() < (6 + 16 * gust) * Math.max(innerWidth / 1200, .5) * seconds) add()
+    if (Math.random() < (6 + 16 * gust) * Math.max(size.width / 1200, .5) * seconds) add()
 
     sparks = sparks.filter(spark => (spark.age += seconds) < spark.life)
     for (const spark of sparks) {
@@ -300,7 +330,7 @@ function prepareSparks(canvas) {
   }
   draw.clear = () => {
     sparks = []
-    context.clearRect(0, 0, innerWidth, innerHeight)
+    context.clearRect(0, 0, size.width, size.height + size.below)
   }
   return draw
 }
